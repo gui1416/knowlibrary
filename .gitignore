@@ -1,0 +1,16 @@
+node_modules/
+.pnpm-store/
+.nx/
+.angular/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+Thumbs.db
+api/node_modules/
+web/node_modules/
+api/dist/
+web/dist/

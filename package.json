@@ -1,0 +1,29 @@
+{
+  "name": "knowlibrary",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@11.20.0",
+  "engines": {
+    "node": ">=24 <25",
+    "pnpm": ">=11"
+  },
+  "scripts": {
+    "dev": "nx run-many -t serve --projects=api,web --parallel=2",
+    "dev:api": "pnpm --dir api start:dev",
+    "dev:web": "pnpm --dir web start",
+    "dev:worker": "pnpm --dir api start:worker:dev",
+    "build": "nx run-many -t build --all",
+    "test": "nx run-many -t test --all",
+    "test:e2e": "pnpm --dir api test:e2e",
+    "lint": "nx run-many -t lint --all",
+    "typecheck": "nx run-many -t typecheck --all",
+    "format:check": "prettier --check .",
+    "docker:up": "docker compose up --build",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs --follow"
+  },
+  "devDependencies": {
+    "nx": "23.1.1",
+    "prettier": "^3.8.1"
+  }
+}

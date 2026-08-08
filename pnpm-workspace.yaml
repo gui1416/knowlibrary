@@ -1,0 +1,21 @@
+packages:
+  - api
+  - web
+  - packages/*
+
+allowBuilds:
+  '@parcel/watcher': true
+  '@scarf/scarf': false
+  '@tailwindcss/oxide': true
+  '@prisma/engines': true
+  '@swc/core': true
+  argon2: true
+  esbuild: true
+  lmdb: true
+  msgpackr-extract: true
+  nx: true
+  prisma: true
+  protobufjs: true
+  unrs-resolver: true
+
+injectWorkspacePackages: true

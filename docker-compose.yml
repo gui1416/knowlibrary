@@ -1,0 +1,125 @@
+name: knowlibrary
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    ports:
+      - 127.0.0.1:5432:5432
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-knowlibrary}
+      POSTGRES_USER: ${POSTGRES_USER:-knowlibrary}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-knowlibrary}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/00-extensions.sql:ro
+    healthcheck:
+      test:
+        ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-knowlibrary} -d ${POSTGRES_DB:-knowlibrary}']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks: [knowlibrary]
+
+  redis:
+    image: redis:8-alpine
+    ports:
+      - 127.0.0.1:6379:6379
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [knowlibrary]
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      WEB_ORIGIN: http://localhost:8080
+      DATABASE_URL: postgresql://${POSTGRES_USER:-knowlibrary}:${POSTGRES_PASSWORD:-knowlibrary}@postgres:5432/${POSTGRES_DB:-knowlibrary}?schema=public
+      REDIS_URL: redis://redis:6379
+      SESSION_SECRET: ${SESSION_SECRET:-local-development-session-secret-change-me}
+      CSRF_SECRET: ${CSRF_SECRET:-local-development-csrf-secret-change-me}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-bG9jYWwtZGV2ZWxvcG1lbnQta2V5LWNoYW5nZS1tZQ==}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '--spider', '-q', 'http://localhost:3000/api/v1/health']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.api.rule=PathPrefix(`/api`) || PathPrefix(`/socket.io`)
+      - traefik.http.routers.api.entrypoints=web
+      - traefik.http.routers.api.priority=100
+      - traefik.http.services.api.loadbalancer.server.port=3000
+    networks: [knowlibrary]
+
+  worker:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    command: ['node', 'dist/worker.js']
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-knowlibrary}:${POSTGRES_PASSWORD:-knowlibrary}@postgres:5432/${POSTGRES_DB:-knowlibrary}?schema=public
+      REDIS_URL: redis://redis:6379
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-bG9jYWwtZGV2ZWxvcG1lbnQta2V5LWNoYW5nZS1tZQ==}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    networks: [knowlibrary]
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.web.rule=PathPrefix(`/`)
+      - traefik.http.routers.web.entrypoints=web
+      - traefik.http.services.web.loadbalancer.server.port=80
+    networks: [knowlibrary]
+
+  proxy:
+    image: traefik:v3.5
+    command:
+      - --api.dashboard=true
+      - --api.insecure=true
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+    ports:
+      - '8080:80'
+      - '8081:8080'
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      - web
+      - api
+    networks: [knowlibrary]
+
+volumes:
+  postgres-data:
+  redis-data:
+
+networks:
+  knowlibrary:
+    driver: bridge

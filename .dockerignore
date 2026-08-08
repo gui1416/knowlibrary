@@ -1,0 +1,10 @@
+node_modules
+**/node_modules
+.nx
+.angular
+**/dist
+coverage
+.git
+.env
+*.log
+Biblioteca_Prototipo_Telas.html
