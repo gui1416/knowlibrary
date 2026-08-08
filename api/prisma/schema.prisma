@@ -1,0 +1,655 @@
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  engineType             = "client"
+  runtime                = "nodejs"
+  moduleFormat           = "cjs"
+  generatedFileExtension = "ts"
+  importFileExtension    = ""
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AccountStatus {
+  INVITED
+  ACTIVE
+  DISABLED
+  LOCKED
+  PASSWORD_RESET_REQUIRED
+  DELETED
+}
+
+enum UserFlagType {
+  BETA_ACCESS
+  CAN_VIEW_DEVELOPMENT
+  CAN_ACCESS_MAINTENANCE
+  REQUIRES_PASSWORD_CHANGE
+  SUPPORT_AGENT
+  CONTENT_REVIEWER
+  AI_ACCESS
+  SUSPICIOUS_ACTIVITY
+}
+
+enum KnowledgeNodeKind {
+  FOLDER
+  PAGE
+}
+
+enum PageVisibility {
+  PUBLIC
+  PRIVATE
+  HIDDEN
+}
+
+enum EditorialState {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  SCHEDULED
+  PUBLISHED
+  UNPUBLISHED
+  ARCHIVED
+}
+
+enum PageFlagType {
+  IN_DEVELOPMENT
+  COMING_SOON
+  MAINTENANCE
+  DEPRECATED
+  UPDATED
+  NEW
+  BETA
+  TEMPORARILY_UNAVAILABLE
+}
+
+enum PrincipalType {
+  USER
+  ROLE
+  GROUP
+}
+
+enum AccessEffect {
+  ALLOW
+  DENY
+}
+
+enum NodePermission {
+  READ
+  CREATE_CHILD
+  UPDATE
+  DELETE
+  MOVE
+  PUBLISH
+  SCHEDULE
+  MANAGE_ACCESS
+  FULL_CONTROL
+}
+
+enum TicketType {
+  BUG
+  FEEDBACK
+  SUGGESTION
+  QUESTION
+  ACCESS_PROBLEM
+  OTHER
+}
+
+enum TicketState {
+  OPEN
+  IN_PROGRESS
+  WAITING_USER
+  WAITING_ADMIN
+  RESOLVED
+  CLOSED
+  CANCELLED
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum NotificationType {
+  TICKET_CREATED
+  TICKET_MESSAGE_RECEIVED
+  TICKET_REOPENED
+  TICKET_CRITICAL
+  TICKET_RESOLVED
+  PAGE_PUBLICATION_FAILED
+  PAGE_REVIEW_REQUESTED
+  PAGE_PUBLISHED
+  USER_ACCOUNT_LOCKED
+  SYSTEM
+}
+
+enum AiMessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+enum AiConversationMode {
+  CURRENT_PAGE
+  LIBRARY
+}
+
+enum ScheduleKind {
+  PUBLISH
+  UNPUBLISH
+}
+
+enum ScheduleState {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum AuditResult {
+  SUCCESS
+  FAILURE
+  DENIED
+}
+
+model User {
+  id                  String        @id @default(uuid()) @db.Uuid
+  email               String        @unique
+  displayName         String
+  passwordHash        String?
+  status              AccountStatus @default(INVITED)
+  mustChangePassword  Boolean       @default(false)
+  failedLoginAttempts Int           @default(0)
+  lockedUntil         DateTime?
+  lastLoginAt         DateTime?
+  lastSeenAt          DateTime?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  deletedAt           DateTime?
+
+  sessions            UserSession[]
+  passwordResetTokens PasswordResetToken[]
+  flags               UserFlag[]
+  roles               UserRole[]
+  groups              GroupMember[]
+  createdNodes         KnowledgeNode[]       @relation("NodeCreator")
+  updatedDrafts        PageDraft[]           @relation("DraftUpdater")
+  versions             PageVersion[]         @relation("VersionCreator")
+  requestedTickets     Ticket[]              @relation("TicketRequester")
+  assignedTickets      Ticket[]              @relation("TicketAssignee")
+  ticketMessages       TicketMessage[]
+  uploadedAttachments  TicketAttachment[]
+  notifications        Notification[]
+  aiConversations      AiConversation[]
+  auditLogs            AuditLog[]            @relation("AuditActor")
+  aclEntries           AccessControlEntry[]  @relation("AclUser")
+
+  @@index([status])
+  @@index([deletedAt])
+}
+
+model UserSession {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @db.Uuid
+  tokenHash      String   @unique
+  csrfHash       String
+  userAgent      String?
+  ipAddress      String?
+  expiresAt      DateTime
+  lastActivityAt DateTime @default(now())
+  revokedAt      DateTime?
+  createdAt      DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model UserFlag {
+  id        String       @id @default(uuid()) @db.Uuid
+  userId    String       @db.Uuid
+  type      UserFlagType
+  expiresAt DateTime?
+  createdAt DateTime     @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type])
+}
+
+model Role {
+  id          String              @id @default(uuid()) @db.Uuid
+  name        String              @unique
+  description String?
+  system      Boolean             @default(false)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  users       UserRole[]
+  permissions RolePermission[]
+  aclEntries  AccessControlEntry[] @relation("AclRole")
+  notifications Notification[]     @relation("NotificationRole")
+}
+
+model Permission {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+
+  roles RolePermission[]
+}
+
+model UserRole {
+  userId    String   @db.Uuid
+  roleId    String   @db.Uuid
+  assignedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+}
+
+model RolePermission {
+  roleId      String @db.Uuid
+  permissionId String @db.Uuid
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model Group {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  members       GroupMember[]
+  aclEntries    AccessControlEntry[] @relation("AclGroup")
+  notifications Notification[]       @relation("NotificationGroup")
+}
+
+model GroupMember {
+  groupId  String   @db.Uuid
+  userId   String   @db.Uuid
+  joinedAt DateTime @default(now())
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, userId])
+}
+
+model KnowledgeNode {
+  id          String            @id @default(uuid()) @db.Uuid
+  parentId    String?           @db.Uuid
+  kind        KnowledgeNodeKind
+  title       String
+  slug        String
+  path        String            @unique
+  hiddenToken String?           @unique
+  visibility  PageVisibility    @default(PRIVATE)
+  summary     String?
+  tags        String[]          @default([])
+  position    Int               @default(0)
+  depth       Int               @default(0)
+  revision    Int               @default(1)
+  archivedAt  DateTime?
+  createdById String            @db.Uuid
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  parent       KnowledgeNode?        @relation("KnowledgeTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children     KnowledgeNode[]       @relation("KnowledgeTree")
+  createdBy    User                  @relation("NodeCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  draft        PageDraft?
+  versions     PageVersion[]
+  published    PublishedPage?
+  flags        PageFlag[]
+  aclEntries   AccessControlEntry[]
+  redirects    RouteRedirect[]
+  tickets      Ticket[]
+  conversations AiConversation[]
+  chunks       DocumentChunk[]
+  schedules    ScheduledPublication[]
+
+  @@unique([parentId, slug])
+  @@index([parentId, position])
+  @@index([visibility, archivedAt])
+  @@index([path])
+}
+
+model PageDraft {
+  id            String   @id @default(uuid()) @db.Uuid
+  nodeId        String   @unique @db.Uuid
+  html          String   @db.Text
+  sanitizedHtml String   @db.Text
+  plainText     String   @db.Text
+  revision      Int      @default(1)
+  updatedById   String   @db.Uuid
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  node      KnowledgeNode @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  updatedBy User          @relation("DraftUpdater", fields: [updatedById], references: [id], onDelete: Restrict)
+}
+
+model PageVersion {
+  id            String         @id @default(uuid()) @db.Uuid
+  nodeId        String         @db.Uuid
+  version       Int
+  html          String         @db.Text
+  sanitizedHtml String         @db.Text
+  plainText     String         @db.Text
+  contentHash   String
+  changeSummary String?
+  state         EditorialState
+  createdById   String         @db.Uuid
+  createdAt     DateTime       @default(now())
+
+  node        KnowledgeNode        @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  createdBy   User                 @relation("VersionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  publication PublishedPage?
+  chunks      DocumentChunk[]
+  schedules   ScheduledPublication[]
+
+  @@unique([nodeId, version])
+  @@index([nodeId, createdAt])
+}
+
+model PublishedPage {
+  id          String   @id @default(uuid()) @db.Uuid
+  nodeId      String   @unique @db.Uuid
+  versionId   String   @unique @db.Uuid
+  publishedAt DateTime @default(now())
+  unpublishedAt DateTime?
+
+  node    KnowledgeNode @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  version PageVersion   @relation(fields: [versionId], references: [id], onDelete: Restrict)
+}
+
+model PageFlag {
+  id                String       @id @default(uuid()) @db.Uuid
+  nodeId            String       @db.Uuid
+  type              PageFlagType
+  label             String?
+  message           String?
+  priority          Int          @default(0)
+  color             String?
+  startsAt          DateTime?
+  endsAt            DateTime?
+  blocksAccess      Boolean      @default(false)
+  allowsPreview     Boolean      @default(false)
+  appearsInSearch   Boolean      @default(true)
+  appearsInMenu     Boolean      @default(true)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  node KnowledgeNode @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+
+  @@unique([nodeId, type])
+  @@index([startsAt, endsAt])
+}
+
+model AccessControlEntry {
+  id            String           @id @default(uuid()) @db.Uuid
+  nodeId        String           @db.Uuid
+  principalType PrincipalType
+  userId        String?          @db.Uuid
+  roleId        String?          @db.Uuid
+  groupId       String?          @db.Uuid
+  effect        AccessEffect
+  permissions   NodePermission[]
+  inherited     Boolean          @default(false)
+  breaksInheritance Boolean      @default(false)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  node  KnowledgeNode @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  user  User?         @relation("AclUser", fields: [userId], references: [id], onDelete: Cascade)
+  role  Role?         @relation("AclRole", fields: [roleId], references: [id], onDelete: Cascade)
+  group Group?        @relation("AclGroup", fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([nodeId, principalType])
+  @@index([userId])
+  @@index([roleId])
+  @@index([groupId])
+}
+
+model RouteRedirect {
+  id         String   @id @default(uuid()) @db.Uuid
+  nodeId     String   @db.Uuid
+  oldPath    String   @unique
+  statusCode Int      @default(308)
+  createdAt  DateTime @default(now())
+
+  node KnowledgeNode @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+}
+
+model Ticket {
+  id            String         @id @default(uuid()) @db.Uuid
+  number        Int            @unique @default(autoincrement())
+  subject       String
+  description   String         @db.Text
+  type          TicketType
+  state         TicketState    @default(OPEN)
+  priority      TicketPriority @default(MEDIUM)
+  requesterId   String         @db.Uuid
+  assigneeId    String?        @db.Uuid
+  relatedNodeId String?        @db.Uuid
+  route         String?
+  technicalData Json?
+  resolvedAt    DateTime?
+  closedAt      DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  requester   User           @relation("TicketRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  assignee    User?          @relation("TicketAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  relatedNode KnowledgeNode? @relation(fields: [relatedNodeId], references: [id], onDelete: SetNull)
+  messages    TicketMessage[]
+  attachments TicketAttachment[]
+
+  @@index([state, priority])
+  @@index([requesterId, createdAt])
+  @@index([assigneeId, state])
+}
+
+model TicketMessage {
+  id        String   @id @default(uuid()) @db.Uuid
+  ticketId  String   @db.Uuid
+  authorId  String   @db.Uuid
+  body      String   @db.Text
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+
+  ticket      Ticket             @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author      User               @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  attachments TicketAttachment[]
+
+  @@index([ticketId, createdAt])
+}
+
+model TicketAttachment {
+  id            String   @id @default(uuid()) @db.Uuid
+  ticketId      String   @db.Uuid
+  messageId     String?  @db.Uuid
+  fileName      String
+  mimeType      String
+  base64Content String   @db.Text
+  originalSize  Int
+  storedSize    Int
+  width         Int?
+  height        Int?
+  checksum      String
+  uploadedById  String   @db.Uuid
+  createdAt     DateTime @default(now())
+
+  ticket     Ticket         @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  message    TicketMessage? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  uploadedBy User           @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([ticketId])
+  @@index([messageId])
+}
+
+model Notification {
+  id          String           @id @default(uuid()) @db.Uuid
+  recipientId String?          @db.Uuid
+  roleId      String?          @db.Uuid
+  groupId     String?          @db.Uuid
+  type        NotificationType
+  title       String
+  body        String
+  data        Json?
+  readAt      DateTime?
+  createdAt   DateTime         @default(now())
+
+  recipient User?  @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  role      Role?  @relation("NotificationRole", fields: [roleId], references: [id], onDelete: Cascade)
+  group     Group? @relation("NotificationGroup", fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, readAt, createdAt])
+}
+
+model AiConfiguration {
+  id              String   @id @default(uuid()) @db.Uuid
+  name            String   @unique
+  provider        String
+  purpose         String
+  endpoint        String?
+  model           String
+  encryptedApiKey String?
+  temperature     Float    @default(0.2)
+  maxTokens       Int      @default(2048)
+  systemPrompt    String?  @db.Text
+  chunkCount      Int      @default(6)
+  chunkSize       Int      @default(1200)
+  timeoutMs       Int      @default(30000)
+  active          Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model AiConversation {
+  id        String             @id @default(uuid()) @db.Uuid
+  userId    String             @db.Uuid
+  nodeId    String?            @db.Uuid
+  mode      AiConversationMode
+  title     String?
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+  deletedAt DateTime?
+
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  node     KnowledgeNode? @relation(fields: [nodeId], references: [id], onDelete: SetNull)
+  messages AiMessage[]
+
+  @@index([userId, updatedAt])
+}
+
+model AiMessage {
+  id             String        @id @default(uuid()) @db.Uuid
+  conversationId String        @db.Uuid
+  role           AiMessageRole
+  content        String        @db.Text
+  sources        Json?
+  model          String?
+  estimatedTokens Int?
+  createdAt      DateTime      @default(now())
+
+  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
+
+model DocumentChunk {
+  id        String                   @id @default(uuid()) @db.Uuid
+  nodeId    String                   @db.Uuid
+  versionId String                   @db.Uuid
+  ordinal   Int
+  content   String                   @db.Text
+  tokenCount Int?
+  embedding Unsupported("vector(1536)")?
+  active    Boolean                  @default(false)
+  createdAt DateTime                 @default(now())
+
+  node    KnowledgeNode @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  version PageVersion   @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@unique([versionId, ordinal])
+  @@index([nodeId, active])
+}
+
+model ScheduledPublication {
+  id          String        @id @default(uuid()) @db.Uuid
+  nodeId      String        @db.Uuid
+  versionId   String?       @db.Uuid
+  kind        ScheduleKind
+  state       ScheduleState @default(PENDING)
+  scheduledAt DateTime
+  timezone    String
+  jobId       String        @unique
+  attempts    Int           @default(0)
+  lastError   String?
+  completedAt DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  node    KnowledgeNode @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  version PageVersion?  @relation(fields: [versionId], references: [id], onDelete: SetNull)
+
+  @@index([state, scheduledAt])
+}
+
+model AuditLog {
+  id           String      @id @default(uuid()) @db.Uuid
+  actorId      String?     @db.Uuid
+  action       String
+  resourceType String
+  resourceId   String?
+  result       AuditResult
+  ipAddress    String?
+  userAgent    String?
+  requestId    String?
+  before       Json?
+  after        Json?
+  metadata     Json?
+  createdAt    DateTime    @default(now())
+
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([resourceType, resourceId])
+  @@index([action, createdAt])
+}
+
+model SystemSetting {
+  id        String   @id @default(uuid()) @db.Uuid
+  key       String   @unique
+  value     Json
+  encrypted Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+}
