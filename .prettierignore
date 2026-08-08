@@ -1,0 +1,10 @@
+node_modules
+**/dist
+**/coverage
+**/.nx
+api/src/generated
+api/prisma/migrations
+pnpm-lock.yaml
+Biblioteca de Conhecimento ? Plano Completo do Sistema.md
+Biblioteca_Prototipo_Telas.html
+PLANO_DE_IMPLEMENTACAO.md
