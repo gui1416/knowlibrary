@@ -1,0 +1,2003 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GRM · Biblioteca de Conhecimento — Protótipo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   GRM × shadcn/ui — tokens semânticos
+   Cores da marca (tokens.json) mapeadas no vocabulário do shadcn:
+   space-black → background (dark) / foreground (light)
+   moon-white  → background (light) / foreground (dark)
+   electric-blue → primary + ring
+   graphite    → muted-foreground
+   ============================================================ */
+:root{
+  --background:#F8F8F8;          /* moon-white */
+  --foreground:#050505;          /* space-black */
+  --card:#FFFFFF;
+  --card-foreground:#050505;
+  --popover:#FFFFFF;
+  --popover-foreground:#050505;
+  --primary:#2563EB;             /* electric-blue */
+  --primary-foreground:#FAFAFA;
+  --secondary:#F1F1F2;
+  --secondary-foreground:#18181B;
+  --muted:#F1F1F2;
+  --muted-foreground:#777777;    /* graphite */
+  --accent:#F1F1F2;
+  --accent-foreground:#18181B;
+  --destructive:#DC2626;
+  --destructive-foreground:#FAFAFA;
+  --success:#16A34A;
+  --warning:#D97706;
+  --border:#E4E4E7;
+  --input:#E4E4E7;
+  --ring:#2563EB;
+
+  --radius:0.5rem;
+  --radius-lg:var(--radius);                 /* 8px  */
+  --radius-md:calc(var(--radius) - 2px);     /* 6px  */
+  --radius-sm:calc(var(--radius) - 4px);     /* 4px  */
+
+  --sidebar:#FAFAFA;
+  --sidebar-border:#E4E4E7;
+  --sidebar-accent:#F1F1F2;
+
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:64px;
+  --topbar-h:56px; --sidebar-w:256px; --sidebar-w-collapsed:56px;
+
+  /* compatibilidade com marcações antigas */
+  --grm-black:#050505; --grm-white:#F8F8F8; --grm-blue:#2563EB;
+  --graphite:#777777; --silver:#CFCFCF;
+  --surface:var(--card); --text:var(--foreground); --text-2:var(--muted-foreground);
+  --neutral-bg:var(--muted); --danger:var(--destructive);
+  --r-sm:var(--radius-md); --r-md:var(--radius-lg); --r-pill:9999px;
+}
+html[data-theme="dark"]{
+  --background:#050505;
+  --foreground:#F8F8F8;
+  --card:#0C0C0C;
+  --card-foreground:#F8F8F8;
+  --popover:#0C0C0C;
+  --popover-foreground:#F8F8F8;
+  --primary:#3B82F6;
+  --primary-foreground:#0A0A0A;
+  --secondary:#1C1C1F;
+  --secondary-foreground:#FAFAFA;
+  --muted:#1C1C1F;
+  --muted-foreground:#A1A1AA;
+  --accent:#1C1C1F;
+  --accent-foreground:#FAFAFA;
+  --destructive:#EF4444;
+  --success:#22C55E;
+  --warning:#F59E0B;
+  --border:#27272A;
+  --input:#27272A;
+  --ring:#3B82F6;
+  --sidebar:#0A0A0A;
+  --sidebar-border:#27272A;
+  --sidebar-accent:#1C1C1F;
+}
+
+*,*::before,*::after{box-sizing:border-box;border-color:var(--border)}
+html,body{margin:0;padding:0;scroll-behavior:smooth}
+body{
+  background:var(--background);color:var(--foreground);
+  font-family:"Geist",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  font-size:14px;line-height:20px;font-weight:400;
+  -webkit-font-smoothing:antialiased;font-feature-settings:"rlig" 1,"calt" 1;
+}
+button,input,textarea,select{font:inherit;color:inherit}
+a{color:inherit;text-decoration:none}
+a:hover{text-decoration:none}
+
+/* anel de foco no padrão shadcn: ring 2px + offset 2px sobre o background */
+:focus-visible{
+  outline:2px solid var(--ring);outline-offset:2px;border-radius:var(--radius-sm);
+}
+:focus:not(:focus-visible){outline:none}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.001ms !important;transition-duration:.001ms !important}}
+
+/* ---------- tipografia ---------- */
+.display{font-size:24px;line-height:32px;font-weight:600;letter-spacing:-.025em;margin:0}
+.h2{font-size:18px;line-height:28px;font-weight:600;letter-spacing:-.015em;margin:0}
+.h3{font-size:15px;line-height:24px;font-weight:600;letter-spacing:-.01em;margin:0}
+.body-strong{font-weight:500}
+.caption{font-size:12px;line-height:16px;color:var(--muted-foreground)}
+.mono{font-family:"Geist Mono","SF Mono",Menlo,monospace;font-size:13px;line-height:20px}
+.muted{color:var(--muted-foreground)}
+.eyebrow{font-size:12px;line-height:16px;font-weight:500;letter-spacing:0;color:var(--muted-foreground);text-transform:none}
+.spacer{flex:1}
+.row{display:flex;align-items:center;gap:var(--s2)}
+
+/* ---------- marca ---------- */
+.mark{display:inline-block;color:currentColor;flex:none}
+.mark svg{display:block;width:100%;height:100%;stroke-width:16}
+.mark[data-size="xs"] svg{stroke-width:30}
+.mark[data-size="sm"] svg{stroke-width:22}
+.mark[data-size="md"] svg{stroke-width:16}
+.mark[data-size="lg"] svg{stroke-width:12}
+
+/* ============================================================
+   Button
+   ============================================================ */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:var(--s2);
+  white-space:nowrap;border-radius:var(--radius-md);
+  height:36px;padding:0 16px;
+  font-size:14px;line-height:20px;font-weight:500;
+  border:1px solid transparent;background:transparent;cursor:pointer;
+  transition:background-color .15s,color .15s,border-color .15s,box-shadow .15s;
+  user-select:none;
+}
+.btn:disabled{opacity:.5;pointer-events:none}
+.btn .ico,.btn svg{flex:none}
+
+.btn-primary{background:var(--primary);color:var(--primary-foreground);
+  box-shadow:0 1px 2px 0 rgb(0 0 0 / .05)}
+.btn-primary:hover{background:color-mix(in srgb,var(--primary) 90%,transparent)}
+
+.btn-secondary{border-color:var(--input);background:var(--background);color:var(--foreground);
+  box-shadow:0 1px 2px 0 rgb(0 0 0 / .05)}
+.btn-secondary:hover{background:var(--accent);color:var(--accent-foreground)}
+
+.btn-ghost{color:var(--foreground)}
+.btn-ghost:hover{background:var(--accent);color:var(--accent-foreground)}
+
+.btn-danger{background:var(--destructive);color:var(--destructive-foreground);
+  box-shadow:0 1px 2px 0 rgb(0 0 0 / .05)}
+.btn-danger:hover{background:color-mix(in srgb,var(--destructive) 90%,transparent)}
+
+.btn-sm{height:32px;padding:0 12px;font-size:13px;border-radius:var(--radius-md)}
+.btn-lg{height:40px;padding:0 32px}
+.btn-icon{width:36px;height:36px;padding:0}
+.btn-icon.btn-sm{width:32px;height:32px}
+
+/* ============================================================
+   Input / Textarea / Select / Label
+   ============================================================ */
+.field{display:flex;flex-direction:column;gap:var(--s2)}
+.label{font-size:14px;line-height:14px;font-weight:500;letter-spacing:-.01em}
+.input,.textarea,.select{
+  display:flex;width:100%;height:36px;
+  border-radius:var(--radius-md);border:1px solid var(--input);
+  background:var(--background);color:var(--foreground);
+  padding:8px 12px;font-size:14px;line-height:20px;
+  box-shadow:0 1px 2px 0 rgb(0 0 0 / .05);
+  transition:border-color .15s,box-shadow .15s;
+}
+.input::placeholder,.textarea::placeholder{color:var(--muted-foreground)}
+.input:focus-visible,.textarea:focus-visible,.select:focus-visible,
+.input:focus,.textarea:focus,.select:focus{
+  outline:2px solid var(--ring);outline-offset:2px;border-color:var(--input);
+}
+.textarea{height:auto;resize:vertical;min-height:80px;padding:8px 12px}
+.select{appearance:none;
+  background-image:url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23777777' stroke-width='1.5'%3e%3cpath d='M4 6.5 8 10.5l4-4'/%3e%3c/svg%3e");
+  background-repeat:no-repeat;background-position:right 10px center;background-size:16px;padding-right:32px}
+
+/* ============================================================
+   Toggle (usado nos filtros — antes "chip")
+   ============================================================ */
+.chips{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.chip{
+  display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;
+  border-radius:var(--radius-md);border:1px solid var(--input);
+  background:var(--background);color:var(--foreground);
+  font-size:13px;font-weight:500;cursor:pointer;
+  box-shadow:0 1px 2px 0 rgb(0 0 0 / .05);
+  transition:background-color .15s,color .15s,border-color .15s;
+}
+.chip:hover{background:var(--accent);color:var(--accent-foreground)}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-foreground);border-color:var(--input)}
+.chip[aria-pressed="true"]::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--primary)}
+.chip-flag[aria-pressed="true"]{background:var(--accent)}
+.chip-flag[aria-pressed="true"]::before{background:var(--warning)}
+
+/* ============================================================
+   Switch (24×44, thumb 20 — medidas do shadcn)
+   ============================================================ */
+.switch{
+  position:relative;display:inline-flex;flex:none;
+  width:44px;height:24px;border-radius:9999px;border:2px solid transparent;
+  background:var(--input);cursor:pointer;
+  transition:background-color .2s;
+}
+.switch::after{
+  content:"";position:absolute;top:0;left:0;width:20px;height:20px;border-radius:9999px;
+  background:var(--background);box-shadow:0 1px 3px 0 rgb(0 0 0 / .15);
+  transition:transform .2s;
+}
+.switch[aria-checked="true"]{background:var(--primary)}
+.switch[aria-checked="true"]::after{transform:translateX(20px)}
+
+/* ============================================================
+   Checkbox (16×16, radius-sm — usado na árvore de ACL)
+   ============================================================ */
+.acl-check{
+  width:16px;height:16px;flex:none;border-radius:var(--radius-sm);
+  border:1px solid var(--primary);background:var(--background);color:var(--primary-foreground);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+  transition:background-color .15s,border-color .15s;
+}
+.acl-check[data-on="true"]{background:var(--primary);border-color:var(--primary)}
+.acl-check[data-inherited="true"]{background:var(--muted-foreground);border-color:var(--muted-foreground)}
+.acl-check svg{width:12px;height:12px}
+
+/* ============================================================
+   Badge — variantes do shadcn (default / secondary / destructive / outline)
+   Estados usam outline + ponto colorido: legível em tabela sem virar semáforo
+   ============================================================ */
+.badge{
+  display:inline-flex;align-items:center;gap:6px;
+  border-radius:9999px;border:1px solid transparent;
+  padding:2px 10px;font-size:12px;line-height:16px;font-weight:500;
+  white-space:nowrap;transition:background-color .15s;
+}
+.badge-default{background:var(--primary);color:var(--primary-foreground)}
+.badge-secondary{background:var(--secondary);color:var(--secondary-foreground)}
+.badge-neutral{background:var(--secondary);color:var(--muted-foreground)}
+.badge-outline{border-color:var(--border);color:var(--foreground);background:transparent}
+.badge-blue{border-color:var(--border);color:var(--foreground);background:transparent}
+.badge-success{border-color:var(--border);color:var(--foreground);background:transparent}
+.badge-warning{border-color:var(--border);color:var(--foreground);background:transparent}
+.badge-danger{background:var(--destructive);color:var(--destructive-foreground)}
+.badge-blue .dot{background:var(--primary)}
+.badge-success .dot{background:var(--success)}
+.badge-warning .dot{background:var(--warning)}
+.badge-neutral .dot{background:var(--muted-foreground)}
+
+.dot{width:6px;height:6px;border-radius:9999px;display:inline-block;flex:none}
+.dot-critical{background:var(--destructive)} .dot-high{background:var(--warning)}
+.dot-medium{background:var(--muted-foreground)} .dot-low{background:var(--border)}
+.dot-unread{background:var(--primary)}
+.dot-read{background:transparent;border:1px solid var(--border)}
+.dot-pub{background:var(--primary)} .dot-launch{background:var(--success)}
+
+/* ============================================================
+   Avatar
+   ============================================================ */
+.avatar{
+  position:relative;display:inline-flex;align-items:center;justify-content:center;
+  width:32px;height:32px;border-radius:9999px;flex:none;overflow:visible;
+  background:var(--muted);color:var(--muted-foreground);
+  font-size:12px;font-weight:500;
+}
+.avatar-sm{width:24px;height:24px;font-size:10px}
+.avatar-lg{width:40px;height:40px;font-size:14px}
+.avatar[data-presence]::after{
+  content:"";position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;
+  border-radius:9999px;border:2px solid var(--background);
+}
+.avatar[data-presence="online"]::after{background:var(--success)}
+.avatar[data-presence="away"]::after{background:var(--background);border-color:var(--muted-foreground)}
+
+/* ============================================================
+   Card
+   ============================================================ */
+.card{
+  border-radius:var(--radius-lg);border:1px solid var(--border);
+  background:var(--card);color:var(--card-foreground);
+  box-shadow:0 1px 2px 0 rgb(0 0 0 / .05);
+  padding:var(--s5);
+}
+.card-tight{padding:var(--s3)}
+.card-link{cursor:pointer;transition:background-color .15s,border-color .15s}
+.card-link:hover{background:var(--accent)}
+.card-header{display:flex;flex-direction:column;gap:6px;margin-bottom:var(--s4)}
+.card-title{font-size:15px;font-weight:600;letter-spacing:-.01em;line-height:20px}
+.card-description{font-size:13px;color:var(--muted-foreground);line-height:18px}
+
+/* ============================================================
+   Table
+   ============================================================ */
+.table{width:100%;border-collapse:collapse;font-size:14px;caption-side:bottom}
+.table thead tr{border-bottom:1px solid var(--border)}
+.table th{
+  height:40px;padding:0 var(--s4);text-align:left;vertical-align:middle;
+  font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;
+  color:var(--muted-foreground);
+}
+.table td{padding:var(--s3) var(--s4);vertical-align:middle;border-bottom:1px solid var(--border)}
+.table tbody tr{cursor:pointer;transition:background-color .15s}
+.table tbody tr:hover{background:color-mix(in srgb,var(--muted) 50%,transparent)}
+.table tbody tr:last-child td{border-bottom:none}
+.table tbody tr:hover .row-actions{opacity:1}
+.row-actions{opacity:0;transition:opacity .15s;display:flex;gap:var(--s1);justify-content:flex-end}
+@media (hover:none){.row-actions{opacity:1}}
+.table-wrap{border:1px solid var(--border);border-radius:var(--radius-lg);
+  background:var(--card);overflow:hidden}
+
+/* ============================================================
+   Tabs — lista segmentada sobre bg-muted (padrão shadcn)
+   ============================================================ */
+.tabs{
+  display:inline-flex;align-items:center;justify-content:flex-start;
+  height:36px;padding:3px;gap:2px;margin-bottom:var(--s5);
+  border-radius:var(--radius-md);background:var(--muted);
+  color:var(--muted-foreground);border:none;max-width:100%;overflow-x:auto;
+}
+.tab{
+  display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;
+  height:30px;padding:0 12px;border:none;background:transparent;cursor:pointer;
+  border-radius:var(--radius-sm);font-size:13px;font-weight:500;color:var(--muted-foreground);
+  transition:background-color .15s,color .15s,box-shadow .15s;
+}
+.tab:hover{color:var(--foreground)}
+.tab[aria-selected="true"]{
+  background:var(--background);color:var(--foreground);
+  box-shadow:0 1px 2px 0 rgb(0 0 0 / .06);
+}
+
+/* ============================================================
+   Shell — sidebar no padrão shadcn (item ativo preenchido)
+   ============================================================ */
+.shell{display:flex;min-height:100vh}
+.sidebar{
+  width:var(--sidebar-w);flex:none;background:var(--sidebar);
+  border-right:1px solid var(--sidebar-border);
+  padding:var(--s2);display:flex;flex-direction:column;gap:var(--s4);
+  position:sticky;top:0;height:100vh;overflow-y:auto;transition:width .2s;
+}
+.sidebar[data-collapsed="true"]{width:var(--sidebar-w-collapsed)}
+.sidebar[data-collapsed="true"] .nav-item span,
+.sidebar[data-collapsed="true"] .nav-group-title,
+.sidebar[data-collapsed="true"] .sidebar-brand span,
+.sidebar[data-collapsed="true"] .nav-count{display:none}
+.sidebar[data-collapsed="true"] .nav-item{justify-content:center;padding:8px 0}
+.sidebar-brand{display:flex;align-items:center;gap:var(--s2);padding:var(--s2) var(--s3);
+  height:44px;color:var(--foreground)}
+.sidebar-brand .mark{width:22px;height:22px}
+.sidebar-brand span{font-weight:600;letter-spacing:-.01em;font-size:14px}
+.nav-group{display:flex;flex-direction:column;gap:2px}
+.nav-group-title{padding:var(--s2) var(--s3) var(--s1);font-size:12px;font-weight:500;
+  letter-spacing:0;text-transform:none;color:var(--muted-foreground)}
+.nav-item{
+  display:flex;align-items:center;gap:var(--s2);width:100%;
+  padding:7px var(--s3);border-radius:var(--radius-md);
+  color:var(--muted-foreground);font-size:14px;font-weight:400;cursor:pointer;
+  border:none;text-align:left;background:transparent;
+  transition:background-color .15s,color .15s;
+}
+.nav-item:hover{background:var(--sidebar-accent);color:var(--foreground)}
+.nav-item[aria-current="page"]{background:var(--sidebar-accent);color:var(--foreground);font-weight:500}
+.nav-item .ico{width:16px;height:16px;flex:none}
+.nav-count{margin-left:auto;font-size:12px;font-weight:400;color:var(--muted-foreground);
+  background:var(--background);border:1px solid var(--border);border-radius:9999px;
+  min-width:20px;height:18px;display:inline-flex;align-items:center;justify-content:center;padding:0 5px}
+
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{
+  height:var(--topbar-h);flex:none;position:sticky;top:0;z-index:40;
+  display:flex;align-items:center;gap:var(--s3);padding:0 var(--s4);
+  background:color-mix(in srgb,var(--background) 85%,transparent);
+  backdrop-filter:blur(8px);border-bottom:1px solid var(--border);
+}
+.topbar-title{font-size:14px;font-weight:500}
+.cmd-trigger{
+  display:inline-flex;align-items:center;gap:var(--s2);height:32px;padding:0 10px;
+  border:1px solid var(--input);border-radius:var(--radius-md);
+  background:var(--background);color:var(--muted-foreground);
+  cursor:pointer;font-size:13px;min-width:220px;
+  box-shadow:0 1px 2px 0 rgb(0 0 0 / .05);transition:background-color .15s;
+}
+.cmd-trigger:hover{background:var(--accent)}
+.cmd-trigger kbd{
+  margin-left:auto;font-family:inherit;font-size:10px;font-weight:500;
+  border:1px solid var(--border);border-radius:var(--radius-sm);
+  padding:2px 5px;background:var(--muted);color:var(--muted-foreground);
+}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:var(--s2)}
+
+.page{padding:var(--s5) var(--s5) var(--s8);max-width:1400px;width:100%;margin:0 auto;flex:1;
+  animation:pageIn .18s ease}
+@keyframes pageIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.page-head{display:flex;align-items:flex-start;gap:var(--s3);margin-bottom:var(--s5)}
+.page-head .grow{flex:1;min-width:0}
+.page-sub{color:var(--muted-foreground);margin-top:4px;font-size:14px}
+.toolbar{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap;margin-bottom:var(--s4)}
+.breadcrumb{display:flex;align-items:center;gap:6px;font-size:14px;
+  color:var(--muted-foreground);margin-bottom:var(--s3)}
+.breadcrumb a:hover{color:var(--foreground)}
+
+.grid{display:grid;gap:var(--s4)}
+.grid-2{grid-template-columns:repeat(2,1fr)}
+.grid-3{grid-template-columns:repeat(3,1fr)}
+.grid-4{grid-template-columns:repeat(4,1fr)}
+.split{display:grid;grid-template-columns:280px minmax(0,1fr);gap:var(--s5);align-items:start}
+
+/* ============================================================
+   Popover / Dropdown
+   ============================================================ */
+.bell{position:relative}
+.bell-badge{
+  position:absolute;top:-3px;right:-3px;min-width:16px;height:16px;padding:0 4px;
+  background:var(--destructive);color:var(--destructive-foreground);
+  border-radius:9999px;font-size:10px;font-weight:500;line-height:16px;text-align:center;
+  border:2px solid var(--background);
+}
+.popover{
+  position:fixed;top:calc(var(--topbar-h) + 6px);right:var(--s4);width:360px;z-index:60;
+  background:var(--popover);color:var(--popover-foreground);
+  border:1px solid var(--border);border-radius:var(--radius-md);
+  box-shadow:0 4px 6px -1px rgb(0 0 0/.1),0 2px 4px -2px rgb(0 0 0/.1);
+  overflow:hidden;animation:popIn .15s ease;
+}
+@keyframes popIn{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+.popover-head,.popover-foot{padding:var(--s3) var(--s4);display:flex;align-items:center;gap:var(--s2)}
+.popover-head{border-bottom:1px solid var(--border);font-weight:500;font-size:14px}
+.popover-foot{border-top:1px solid var(--border)}
+.notif-item{
+  display:flex;gap:var(--s3);padding:var(--s3) var(--s4);
+  border-bottom:1px solid var(--border);cursor:pointer;transition:background-color .15s;
+}
+.notif-item:hover{background:var(--accent)}
+.notif-item:last-of-type{border-bottom:none}
+.notif-ico{
+  width:32px;height:32px;border-radius:var(--radius-md);flex:none;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--muted);color:var(--muted-foreground);
+}
+.notif-body{flex:1;min-width:0}
+.notif-text{font-size:14px;line-height:20px}
+
+/* ============================================================
+   Chat
+   ============================================================ */
+.chat{display:flex;flex-direction:column;gap:var(--s4);padding:var(--s5) 0}
+.msg{display:flex;gap:var(--s3);max-width:78%;animation:pageIn .2s ease}
+.msg-mine{margin-left:auto;flex-direction:row-reverse}
+.bubble{padding:10px 14px;border-radius:var(--radius-lg);
+  background:var(--muted);color:var(--foreground);font-size:14px;line-height:20px}
+.msg-mine .bubble{background:var(--primary);color:var(--primary-foreground)}
+.msg-meta{font-size:12px;color:var(--muted-foreground);margin-top:6px}
+.msg-mine .msg-meta{text-align:right}
+.msg-attach{margin-top:var(--s2);width:180px;height:110px;border-radius:var(--radius-md);
+  background:repeating-linear-gradient(45deg,var(--border) 0 8px,transparent 8px 16px);
+  border:1px solid var(--border);display:flex;align-items:flex-end;padding:6px}
+.msg-attach span{font-size:11px;background:var(--card);padding:2px 6px;
+  border-radius:var(--radius-sm);color:var(--muted-foreground)}
+.typing{display:inline-flex;gap:4px;align-items:center}
+.typing i{width:5px;height:5px;border-radius:50%;background:var(--muted-foreground);animation:blink 1.2s infinite}
+.typing i:nth-child(2){animation-delay:.2s} .typing i:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,60%,100%{opacity:.25}30%{opacity:1}}
+.composer{border-top:1px solid var(--border);padding:var(--s4) 0 0;
+  display:flex;gap:var(--s2);align-items:flex-end}
+.composer .textarea{min-height:40px;max-height:120px}
+
+/* ============================================================
+   Empty state / skeleton
+   ============================================================ */
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;padding:var(--s8) var(--s5);gap:var(--s3);
+  border:1px dashed var(--border);border-radius:var(--radius-lg);background:var(--card)}
+.empty .mark{width:48px;height:48px;color:var(--muted-foreground);opacity:.5;margin-bottom:var(--s2)}
+.empty h3{margin:0} .empty p{margin:0;color:var(--muted-foreground);max-width:360px;font-size:14px}
+.sk{background:var(--muted);border-radius:var(--radius-md);animation:pulse 2s cubic-bezier(.4,0,.6,1) infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+
+/* ============================================================
+   FAB + Sheet lateral (painel de ajuda)
+   ============================================================ */
+.fab{
+  position:fixed;right:24px;bottom:24px;z-index:70;width:44px;height:44px;
+  border-radius:9999px;background:var(--primary);color:var(--primary-foreground);
+  border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 4px 6px -1px rgb(0 0 0/.1),0 2px 4px -2px rgb(0 0 0/.1);
+  transition:background-color .15s,transform .15s;
+}
+.fab:hover{background:color-mix(in srgb,var(--primary) 90%,transparent)}
+.fab-badge{
+  position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;
+  background:var(--destructive);color:var(--destructive-foreground);border-radius:9999px;
+  font-size:10px;font-weight:500;line-height:18px;border:2px solid var(--background);
+}
+.panel{
+  position:fixed;right:24px;bottom:80px;z-index:70;width:400px;max-width:calc(100vw - 32px);
+  max-height:min(620px,calc(100vh - 120px));
+  background:var(--popover);color:var(--popover-foreground);
+  border:1px solid var(--border);border-radius:var(--radius-lg);
+  box-shadow:0 10px 15px -3px rgb(0 0 0/.1),0 4px 6px -4px rgb(0 0 0/.1);
+  display:flex;flex-direction:column;overflow:hidden;animation:panelIn .2s ease;
+}
+@keyframes panelIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.panel-head{padding:var(--s4);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:var(--s2)}
+.panel-tabs{padding:var(--s3) var(--s4) 0;border-bottom:none}
+.panel-tabs.tabs{display:inline-flex;margin:var(--s3) var(--s4) 0}
+.panel-body{padding:var(--s4);overflow-y:auto;display:flex;flex-direction:column;gap:var(--s4)}
+
+/* ============================================================
+   Toast (padrão sonner)
+   ============================================================ */
+.toasts{position:fixed;right:24px;bottom:80px;z-index:95;display:flex;flex-direction:column;gap:var(--s2)}
+.toast{
+  display:flex;align-items:center;gap:var(--s3);min-width:280px;
+  background:var(--popover);color:var(--popover-foreground);
+  border:1px solid var(--border);border-radius:var(--radius-lg);
+  padding:var(--s4);font-size:14px;font-weight:400;
+  box-shadow:0 10px 15px -3px rgb(0 0 0/.1),0 4px 6px -4px rgb(0 0 0/.1);
+  animation:slideIn .2s ease;
+}
+.toast::before{content:"";width:6px;height:6px;border-radius:9999px;
+  background:var(--muted-foreground);flex:none}
+.toast[data-kind="success"]::before{background:var(--success)}
+.toast[data-kind="danger"]::before{background:var(--destructive)}
+@keyframes slideIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ============================================================
+   Dialog / Command (cmdk) / Sheet
+   ============================================================ */
+.scrim{position:fixed;inset:0;background:rgb(0 0 0/.8);z-index:90;animation:fadeIn .15s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.cmdk{
+  position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:min(560px,calc(100vw - 32px));z-index:91;
+  background:var(--popover);color:var(--popover-foreground);
+  border:1px solid var(--border);border-radius:var(--radius-lg);
+  box-shadow:0 25px 50px -12px rgb(0 0 0/.25);
+  overflow:hidden;animation:dialogIn .18s ease;
+}
+@keyframes dialogIn{from{opacity:0;transform:translate(-50%,-50%) scale(.96)}
+  to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+.cmdk-input{width:100%;height:48px;border:none;border-bottom:1px solid var(--border);
+  background:transparent;padding:0 16px;font-size:14px;outline:none}
+.cmdk-input::placeholder{color:var(--muted-foreground)}
+.cmdk-list{max-height:320px;overflow-y:auto;padding:var(--s1)}
+.cmdk-group{padding:var(--s2) var(--s2) var(--s1);font-size:12px;font-weight:500;
+  letter-spacing:0;text-transform:none;color:var(--muted-foreground)}
+.cmdk-item{
+  display:flex;align-items:center;gap:var(--s2);padding:6px var(--s2);
+  border-radius:var(--radius-sm);cursor:pointer;color:var(--foreground);font-size:14px;
+}
+.cmdk-item[data-active="true"]{background:var(--accent);color:var(--accent-foreground)}
+.cmdk-item .ico{flex:none;color:var(--muted-foreground)}
+.cmdk-item b{font-weight:400}
+.cmdk-hint{margin-left:auto;font-size:12px;color:var(--muted-foreground)}
+.cmdk-foot{border-top:1px solid var(--border);padding:var(--s2) var(--s4);
+  display:flex;gap:var(--s4);font-size:12px;color:var(--muted-foreground)}
+
+.modal{
+  position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:min(460px,calc(100vw - 32px));z-index:91;
+  background:var(--background);color:var(--foreground);
+  border:1px solid var(--border);border-radius:var(--radius-lg);
+  box-shadow:0 25px 50px -12px rgb(0 0 0/.25);
+  padding:var(--s5);display:flex;flex-direction:column;gap:var(--s4);
+  animation:dialogIn .18s ease;
+}
+.modal .h2{font-size:18px;letter-spacing:-.015em}
+
+.drawer{
+  position:fixed;top:0;right:0;height:100vh;width:min(400px,100vw);z-index:91;
+  background:var(--background);border-left:1px solid var(--border);
+  box-shadow:0 25px 50px -12px rgb(0 0 0/.25);
+  display:flex;flex-direction:column;animation:drawerIn .25s cubic-bezier(.32,.72,0,1);
+}
+@keyframes drawerIn{from{transform:translateX(100%)}to{transform:none}}
+.drawer-head{padding:var(--s5) var(--s5) var(--s4);display:flex;align-items:center;gap:var(--s2)}
+.drawer-body{padding:0 var(--s5) var(--s5);overflow-y:auto;
+  display:flex;flex-direction:column;gap:var(--s4)}
+
+/* ============================================================
+   Login
+   ============================================================ */
+.login{min-height:100vh;background:var(--background);color:var(--foreground);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:var(--s5);gap:var(--s6)}
+.login-brand{display:flex;flex-direction:column;align-items:center;gap:var(--s2);text-align:center}
+.login-brand .mark{width:44px;height:44px;color:var(--foreground)}
+.login-brand h1{font-size:22px;line-height:28px;font-weight:600;letter-spacing:.08em;margin:0}
+.login-brand .tagline{font-size:12px;letter-spacing:.2em;text-transform:uppercase;
+  color:var(--muted-foreground);font-weight:400}
+.login-card{width:384px;max-width:100%;background:var(--card);color:var(--card-foreground);
+  border:1px solid var(--border);border-radius:var(--radius-lg);
+  box-shadow:0 1px 2px 0 rgb(0 0 0/.05);
+  padding:var(--s5);display:flex;flex-direction:column;gap:var(--s4)}
+
+/* ============================================================
+   Biblioteca pública / artigo
+   ============================================================ */
+.public-top{height:var(--topbar-h);border-bottom:1px solid var(--border);
+  background:color-mix(in srgb,var(--background) 85%,transparent);backdrop-filter:blur(8px);
+  display:flex;align-items:center;gap:var(--s3);padding:0 var(--s5);position:sticky;top:0;z-index:40}
+.hero{padding:var(--s8) 0 var(--s6);text-align:center;display:flex;flex-direction:column;
+  align-items:center;gap:var(--s4)}
+.hero .display{font-size:36px;line-height:44px;letter-spacing:-.03em}
+.orbit-rule{width:80px;height:1px;background:var(--border)}
+.hero-search{width:100%;max-width:520px;position:relative}
+.hero-search .input{height:44px;font-size:15px;padding-left:40px}
+.hero-search .ico{position:absolute;left:14px;top:50%;transform:translateY(-50%);
+  color:var(--muted-foreground);pointer-events:none}
+.hero-search kbd{position:absolute;right:12px;top:50%;transform:translateY(-50%);
+  font-size:10px;font-family:inherit;font-weight:500;color:var(--muted-foreground);
+  border:1px solid var(--border);border-radius:var(--radius-sm);padding:2px 5px;background:var(--muted)}
+.article-layout{display:grid;grid-template-columns:240px minmax(0,1fr) 200px;
+  gap:var(--s6);align-items:start}
+.tree{position:sticky;top:calc(var(--topbar-h) + var(--s5));display:flex;flex-direction:column;gap:2px}
+.tree-node{display:flex;align-items:center;gap:6px;padding:6px var(--s3);
+  border-radius:var(--radius-md);color:var(--muted-foreground);font-size:14px;cursor:pointer;
+  transition:background-color .15s,color .15s}
+.tree-node:hover{background:var(--accent);color:var(--foreground)}
+.tree-node[aria-current="page"]{background:var(--accent);color:var(--foreground);font-weight:500}
+.tree-child{padding-left:var(--s5)} .tree-child2{padding-left:var(--s6)}
+.prose{max-width:720px}
+.prose h1{font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.025em;margin:0 0 var(--s3)}
+.prose h2{font-size:20px;line-height:28px;font-weight:600;letter-spacing:-.015em;margin:var(--s6) 0 var(--s3)}
+.prose p{margin:0 0 var(--s4);line-height:24px}
+.prose ul{margin:0 0 var(--s4);padding-left:var(--s5)}
+.prose li{margin-bottom:6px;line-height:24px}
+.prose code{font-family:"Geist Mono",monospace;font-size:13px;background:var(--muted);
+  padding:2px 5px;border-radius:var(--radius-sm);font-weight:500}
+.toc{position:sticky;top:calc(var(--topbar-h) + var(--s5));display:flex;flex-direction:column;gap:var(--s2)}
+.toc a{color:var(--muted-foreground);font-size:13px}
+.toc a:hover{color:var(--foreground)}
+.notice{
+  border:1px solid var(--border);background:var(--card);border-radius:var(--radius-lg);
+  padding:var(--s4);display:flex;gap:var(--s3);align-items:flex-start;margin-bottom:var(--s5);
+  font-size:14px;
+}
+.notice-danger{border-color:color-mix(in srgb,var(--destructive) 50%,transparent);
+  background:color-mix(in srgb,var(--destructive) 6%,var(--card))}
+.feedback-bar{border-top:1px solid var(--border);margin-top:var(--s7);padding-top:var(--s4);
+  display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap}
+
+/* busca */
+.result{padding:var(--s4) 0;border-bottom:1px solid var(--border);cursor:pointer}
+.result:hover .result-title{color:var(--primary)}
+.result-title{font-size:15px;font-weight:600;margin:0 0 4px;letter-spacing:-.01em;transition:color .15s}
+.result mark{background:color-mix(in srgb,var(--primary) 16%,transparent);color:inherit;
+  font-weight:500;padding:0 2px;border-radius:var(--radius-sm)}
+.relevance{display:inline-flex;gap:3px;align-items:center}
+.relevance i{width:5px;height:5px;border-radius:9999px;background:var(--border)}
+.relevance i.on{background:var(--primary)}
+
+/* assistente */
+.assistant-sources{display:flex;flex-direction:column;gap:6px;margin-top:var(--s3)}
+.source{border:1px solid var(--border);border-radius:var(--radius-md);padding:8px 10px;
+  font-size:12px;line-height:16px;cursor:pointer;background:var(--card);color:var(--foreground);
+  transition:background-color .15s}
+.source:hover{background:var(--accent)}
+.source b{display:block;font-size:13px;margin-bottom:2px;font-weight:500}
+.cursor-blink{display:inline-block;width:2px;height:14px;background:var(--primary);
+  vertical-align:-2px;animation:blink 1s step-end infinite}
+
+/* editor */
+.editor-grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--s5);align-items:start}
+.editor-toolbar{display:flex;gap:2px;padding:var(--s1);border:1px solid var(--border);
+  border-bottom:none;border-radius:var(--radius-lg) var(--radius-lg) 0 0;
+  background:var(--card);flex-wrap:wrap}
+.editor-area{border:1px solid var(--border);border-radius:0 0 var(--radius-lg) var(--radius-lg);
+  padding:var(--s4);min-height:420px;font-family:"Geist Mono",monospace;font-size:13px;
+  line-height:22px;background:var(--card);outline:none;overflow:auto;white-space:pre-wrap}
+.editor-area:focus-visible{outline:2px solid var(--ring);outline-offset:-1px}
+.preview{border:1px solid var(--border);border-radius:var(--radius-lg);padding:var(--s5);
+  min-height:466px;background:var(--card)}
+.autosave{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted-foreground)}
+
+/* calendário */
+.cal{border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;background:var(--card)}
+.cal-head{display:grid;grid-template-columns:repeat(7,1fr);border-bottom:1px solid var(--border);
+  background:var(--muted)}
+.cal-head span{padding:8px;text-align:center;font-size:12px;font-weight:500;
+  letter-spacing:0;text-transform:none;color:var(--muted-foreground)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr)}
+.cal-cell{min-height:104px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);
+  padding:6px;display:flex;flex-direction:column;gap:4px}
+.cal-cell:nth-child(7n){border-right:none}
+.cal-cell[data-empty="true"]{background:color-mix(in srgb,var(--muted) 40%,transparent)}
+.cal-day{font-size:12px;color:var(--muted-foreground);font-weight:500;
+  width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center}
+.cal-cell[data-today="true"] .cal-day{background:var(--primary);color:var(--primary-foreground);
+  border-radius:9999px}
+.cal-event{display:flex;align-items:center;gap:6px;font-size:12px;line-height:16px;
+  padding:3px 6px;border-radius:var(--radius-sm);background:var(--muted);cursor:pointer;
+  transition:background-color .15s}
+.cal-event:hover{background:var(--accent)}
+.cal-event[data-failed="true"]{box-shadow:inset 0 0 0 1px var(--destructive)}
+.cal-event span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ACL */
+.acl-node{display:flex;align-items:center;gap:var(--s3);padding:8px var(--s3);
+  border-radius:var(--radius-md);font-size:14px}
+.acl-node:hover{background:var(--accent)}
+.acl-node[data-inherited="true"]{color:var(--muted-foreground)}
+.acl-child{padding-left:var(--s6)} .acl-child2{padding-left:var(--s7)}
+
+/* provedores */
+.provider-card{display:flex;flex-direction:column;gap:var(--s4)}
+.kv{display:flex;justify-content:space-between;gap:var(--s4);padding:8px 0;
+  border-bottom:1px solid var(--border);font-size:14px}
+.kv:last-child{border-bottom:none}
+.kv b{font-weight:500}
+.kv .muted{color:var(--muted-foreground)}
+
+/* separator */
+.separator{height:1px;background:var(--border);border:none;margin:var(--s4) 0}
+
+/* ============================================================
+   Responsivo
+   ============================================================ */
+@media (max-width:1100px){.editor-grid{grid-template-columns:1fr}}
+@media (max-width:1024px){
+  .article-layout{grid-template-columns:220px minmax(0,1fr)}
+  .toc{display:none}
+  .grid-4{grid-template-columns:repeat(2,1fr)}
+  .split{grid-template-columns:240px minmax(0,1fr)}
+}
+@media (max-width:768px){
+  .sidebar{position:fixed;left:0;top:0;z-index:88;transform:translateX(-100%);
+    transition:transform .25s cubic-bezier(.32,.72,0,1);width:var(--sidebar-w)}
+  .sidebar[data-open="true"]{transform:none;box-shadow:0 25px 50px -12px rgb(0 0 0/.25)}
+  .article-layout{grid-template-columns:minmax(0,1fr)}
+  .tree{display:none}
+  .split{grid-template-columns:minmax(0,1fr)}
+  .grid-2,.grid-3,.grid-4{grid-template-columns:1fr}
+  .page{padding:var(--s4) var(--s4) var(--s8)}
+  .topbar{padding:0 var(--s3)}
+  .cmd-trigger{min-width:0;width:32px;padding:0;justify-content:center}
+  .cmd-trigger span,.cmd-trigger kbd{display:none}
+  .panel{right:12px;left:12px;width:auto;bottom:76px}
+  .msg{max-width:92%}
+  .cal-cell{min-height:72px}
+  .drawer{width:100vw}
+  .hero .display{font-size:28px;line-height:36px}
+}
+.only-mobile{display:none}
+@media (max-width:768px){.only-mobile{display:inline-flex}.hide-mobile{display:none}}
+
+</style>
+</head>
+<body>
+
+<!-- Símbolo GRM — geometria de logo-claro.svg / logo-escuro.svg.
+     Sem stroke-width nos elementos: o valor vem do CSS para escalar por tamanho. -->
+<svg style="display:none" aria-hidden="true">
+  <symbol id="grm-mark" viewBox="226 200 572 588">
+    <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="246" y="220" width="532" height="548"/>
+      <path d="M330 220c0 244 110 420 448 448"/>
+      <circle cx="644" cy="351" r="42"/>
+    </g>
+    <circle cx="470" cy="516" r="84" fill="currentColor" stroke="none"/>
+    <circle cx="333" cy="663" r="42" fill="currentColor" stroke="none"/>
+  </symbol>
+</svg>
+
+<div id="app"></div>
+<div id="overlays"></div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+/* ============================================================
+   Ícones
+   ============================================================ */
+const I = {
+  search:'<svg class="ico" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>',
+  bell:'<svg class="ico" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4.5 7a4.5 4.5 0 1 1 9 0c0 3 1 4.5 1 4.5h-11S4.5 10 4.5 7Z"/><path d="M7.2 14a1.9 1.9 0 0 0 3.6 0"/></svg>',
+  help:'<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H8l-4 3v-3H5a2 2 0 0 1-2-2Z"/></svg>',
+  book:'<svg class="ico" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 3.5A1 1 0 0 1 3.5 2.5H7A1.5 1.5 0 0 1 8.5 4v9A1.2 1.2 0 0 0 7.3 12H2.5Z"/><path d="M13.5 3.5a1 1 0 0 0-1-1H9A1.5 1.5 0 0 0 7.5 4v9A1.2 1.2 0 0 1 8.7 12h4.8Z"/></svg>',
+  tree:'<svg class="ico" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="6" y="2" width="8" height="4" rx="1"/><rect x="6" y="10" width="8" height="4" rx="1"/><path d="M3 4v8h3M3 12h3"/></svg>',
+  ticket:'<svg class="ico" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 5.5A1.5 1.5 0 0 1 4 4h8a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 12 12H6.5L4 14v-2A1.5 1.5 0 0 1 2.5 10.5Z"/></svg>',
+  chat:'<svg class="ico" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 4.5A1.5 1.5 0 0 1 4 3h8a1.5 1.5 0 0 1 1.5 1.5v4A1.5 1.5 0 0 1 12 10H6l-3.5 2.5Z"/></svg>',
+  ai:'<svg class="ico" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="8.5" r="2.2" fill="currentColor" stroke="none"/><path d="M4 2.5c0 4 2 7 7 7.5"/><circle cx="11.5" cy="4.5" r="1.3"/></svg>',
+  users:'<svg class="ico" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="6.5" cy="6" r="2.5"/><path d="M2.5 13a4 4 0 0 1 8 0"/><path d="M11 4.2a2.4 2.4 0 0 1 0 4.6M12.5 13a4 4 0 0 0-1.2-2.8"/></svg>',
+  calendar:'<svg class="ico" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg>',
+  grid:'<svg class="ico" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="2.5" width="4.5" height="4.5"/><rect x="9" y="2.5" width="4.5" height="4.5"/><rect x="2.5" y="9" width="4.5" height="4.5"/><rect x="9" y="9" width="4.5" height="4.5"/></svg>',
+  list:'<svg class="ico" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 4h9M5 8h9M5 12h9M2.5 4h.01M2.5 8h.01M2.5 12h.01"/></svg>',
+  shield:'<svg class="ico" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2 13 4v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4Z"/></svg>',
+  plug:'<svg class="ico" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 2v4M10 2v4M4.5 6h7v2a3.5 3.5 0 0 1-7 0ZM8 11.5V14"/></svg>',
+  attach:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M11 5.5 6.2 10.3a1.7 1.7 0 0 0 2.4 2.4l5-5a3.2 3.2 0 0 0-4.5-4.5l-5 5a4.7 4.7 0 0 0 6.6 6.6l4.2-4.2"/></svg>',
+  send:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2 7 9M14 2l-4.5 12L7 9 2 6.5Z"/></svg>',
+  back:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9.5 3.5 5 8l4.5 4.5"/></svg>',
+  chevron:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3.5 10.5 8 6 12.5"/></svg>',
+  chevronDown:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3.5 6 8 10.5 12.5 6"/></svg>',
+  menu:'<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 5h12M3 9h12M3 13h12"/></svg>',
+  panelLeft:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M6.5 3v10"/></svg>',
+  up:'<svg class="ico" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 13V4M4 7.5 8 3.5l4 4"/></svg>',
+  sun:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="3"/><path d="M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3 3l1 1M12 12l1 1M13 3l-1 1M4 12l-1 1"/></svg>',
+  close:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
+  expand:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 2.5H2.5V6M10 13.5h3.5V10"/></svg>',
+  check:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3.5 8.5 6.5 11.5 12.5 5"/></svg>',
+  plus:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 3.5v9M3.5 8h9"/></svg>',
+  edit:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M11 2.5 13.5 5 6 12.5l-3.5 1 1-3.5Z"/></svg>',
+  trash:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>',
+  refresh:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13 8a5 5 0 1 1-1.6-3.7M13 2v3h-3"/></svg>',
+  history:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 4.5V8l2.5 1.5"/><circle cx="8" cy="8" r="5.5"/></svg>',
+  eye:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z"/><circle cx="8" cy="8" r="2"/></svg>',
+  lock:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>',
+  flag:'<svg class="ico" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 14V3m0 0h8l-2 2.5L12 8H4"/></svg>',
+  home:'<svg class="ico" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 7 8 2.5 13.5 7v6a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1Z"/></svg>',
+};
+const mark = (size='sm') => `<span class="mark" data-size="${size}"><svg viewBox="0 0 572 588"><use href="#grm-mark"/></svg></span>`;
+
+/* ============================================================
+   Dados de exemplo
+   ============================================================ */
+const DB = {
+  user:{ name:'Guilherme Ramos', initials:'GR' },
+  tickets:[
+    {id:1042,subject:'Não consigo abrir a página de Interfaces',type:'PROBLEMA DE ACESSO',state:'IN_PROGRESS',priority:'HIGH',user:'Guilherme Ramos',initials:'GR',assignee:'Marina Alves',page:'TypeScript › Interfaces',created:'07/08/2026 09:12',last:'há 4 min',unread:true,age:'2h 14min',overdue:false},
+    {id:1041,subject:'Sugestão: atalho de teclado para busca',type:'SUGESTÃO',state:'OPEN',priority:'LOW',user:'Ana Prado',initials:'AP',assignee:null,page:'Biblioteca › Home',created:'07/08/2026 08:40',last:'há 1h',unread:false,age:'2h 46min',overdue:false},
+    {id:1039,subject:'Erro 500 ao salvar rascunho de página',type:'BUG',state:'WAITING_USER',priority:'CRITICAL',user:'Rafael Lima',initials:'RL',assignee:'Marina Alves',page:'Admin › Conteúdo',created:'06/08/2026 17:05',last:'há 12h',unread:false,age:'18h 21min',overdue:true},
+    {id:1035,subject:'Conteúdo desatualizado em "Guia de ACL"',type:'FEEDBACK',state:'RESOLVED',priority:'MEDIUM',user:'Guilherme Ramos',initials:'GR',assignee:'Diego Souza',page:'Permissões › Guia de ACL',created:'05/08/2026 11:30',last:'há 2d',unread:false,age:'—',overdue:false},
+    {id:1030,subject:'Dúvida sobre herança de permissões',type:'DÚVIDA',state:'CLOSED',priority:'LOW',user:'Guilherme Ramos',initials:'GR',assignee:'Diego Souza',page:'Permissões › ACL',created:'01/08/2026 14:22',last:'há 6d',unread:false,age:'—',overdue:false},
+  ],
+  notifications:[
+    {id:1,type:'TICKET_CREATED',title:'Novo chamado aberto',text:'Ana Prado sugeriu um atalho de teclado para busca',time:'há 12 min',unread:true,group:'Hoje',ico:'ticket',to:'#/admin/chamados'},
+    {id:2,type:'TICKET_MESSAGE_RECEIVED',title:'Nova mensagem no chamado #1042',text:'Marina Alves respondeu sobre a permissão da pasta TypeScript',time:'há 4 min',unread:true,group:'Hoje',ico:'chat',to:'#/chamados/1042'},
+    {id:3,type:'PAGE_PUBLICATION_FAILED',title:'Falha na publicação',text:'"Guia de ACL" não foi publicada — o job retornou erro de validação',time:'há 1h',unread:true,group:'Hoje',ico:'up',to:'#/admin/agendamentos'},
+    {id:4,type:'PAGE_PUBLISHED',title:'Página publicada',text:'"Introdução ao NestJS" entrou no ar',time:'há 3h',unread:false,group:'Hoje',ico:'up',to:'#/admin/conteudo'},
+    {id:5,type:'TICKET_RESOLVED',title:'Chamado resolvido',text:'#1035 foi marcado como resolvido por Diego Souza',time:'ontem, 16:40',unread:false,group:'Ontem',ico:'ticket',to:'#/chamados/1035'},
+    {id:6,type:'USER_ACCOUNT_LOCKED',title:'Conta bloqueada',text:'A conta teste@grm.dev foi bloqueada após tentativas de acesso',time:'ontem, 09:02',unread:false,group:'Ontem',ico:'shield',to:'#/admin/usuarios'},
+  ],
+  thread:[
+    {from:'user',name:'Guilherme Ramos',initials:'GR',text:'Não consigo abrir a página de Interfaces. Aparece "conteúdo restrito" mesmo eu estando logado.',time:'09:12',attach:null},
+    {from:'admin',name:'Marina Alves',initials:'MA',text:'Obrigada pelo retorno. Identificamos um problema na permissão da pasta TypeScript — o nó pai estava herdando uma restrição antiga.',time:'09:31',attach:null},
+    {from:'user',name:'Guilherme Ramos',initials:'GR',text:'Segue a tela que aparece pra mim.',time:'09:34',attach:'erro-acesso.png · 184 KB'},
+    {from:'admin',name:'Marina Alves',initials:'MA',text:'A permissão foi corrigida. Poderia testar novamente?',time:'11:02',attach:null},
+  ],
+  results:[
+    {title:'Interfaces em TypeScript',path:'TypeScript › Fundamentos',rel:3,snippet:'Uma <mark>interface</mark> descreve o formato de um objeto sem gerar código em tempo de execução. Difere de <mark>type</mark> por permitir declaration merging.'},
+    {title:'Type vs Interface — quando usar cada um',path:'TypeScript › Boas práticas',rel:3,snippet:'Prefira <mark>interface</mark> para contratos públicos de bibliotecas e <mark>type</mark> para uniões e tipos utilitários.'},
+    {title:'Contratos de serviço no NestJS',path:'Backend › Arquitetura',rel:2,snippet:'Cada provider expõe seu contrato por meio de uma <mark>interface</mark>, permitindo trocar a implementação sem alterar consumidores.'},
+    {title:'AttachmentStorage — abstração de anexos',path:'Backend › Anexos',rel:1,snippet:'A <mark>interface</mark> AttachmentStorage isola o armazenamento em Base64 para permitir migração futura para S3.'},
+  ],
+  categories:[
+    {title:'TypeScript',count:34,desc:'Tipos, interfaces, generics e padrões aplicados ao dia a dia.'},
+    {title:'Backend · NestJS',count:28,desc:'Módulos, providers, guards, filas com BullMQ e integração com PostgreSQL.'},
+    {title:'Permissões e ACL',count:12,desc:'Papéis, grupos, herança na árvore de conhecimento e casos de borda.'},
+  ],
+  recent:[
+    {title:'Interfaces em TypeScript',flag:'Atualizada',time:'há 2 dias'},
+    {title:'Introdução ao NestJS',flag:'Nova',time:'há 3 horas'},
+    {title:'Guia de ACL',flag:'Em revisão',time:'há 5 horas'},
+    {title:'Filas com BullMQ',flag:'Atualizada',time:'há 1 semana'},
+  ],
+  users:[
+    {id:1,name:'Guilherme Ramos',email:'guilherme@grm.dev',initials:'GR',role:'Administrador',groups:['Equipe interna'],presence:'online',state:'Ativo'},
+    {id:2,name:'Marina Alves',email:'marina@grm.dev',initials:'MA',role:'Atendente',groups:['Suporte','Equipe interna'],presence:'online',state:'Ativo'},
+    {id:3,name:'Diego Souza',email:'diego@grm.dev',initials:'DS',role:'Editor',groups:['Conteúdo'],presence:'away',state:'Ativo'},
+    {id:4,name:'Ana Prado',email:'ana@cliente.com',initials:'AP',role:'Leitor',groups:['Clientes'],presence:null,state:'Ativo'},
+    {id:5,name:'Rafael Lima',email:'rafael@cliente.com',initials:'RL',role:'Leitor',groups:['Clientes'],presence:null,state:'Ativo'},
+    {id:6,name:'Conta de teste',email:'teste@grm.dev',initials:'CT',role:'Leitor',groups:[],presence:null,state:'Bloqueado'},
+  ],
+  providers:[
+    {id:'anthropic',name:'Anthropic',model:'claude-sonnet-5',key:'sk-ant-••••••••3f2a',active:true,uses:['Assistente de IA','Indexação semântica'],latency:'620 ms',status:'ok'},
+    {id:'openai',name:'OpenAI',model:'text-embedding-3-large',key:'sk-••••••••91c7',active:false,uses:[],latency:'—',status:'idle'},
+    {id:'local',name:'Ollama (local)',model:'nomic-embed-text',key:'sem chave · rede interna',active:false,uses:[],latency:'—',status:'idle'},
+  ],
+  schedule:[
+    {day:8,kind:'pub',title:'Guia de ACL',time:'09:00',state:'failed',owner:'Diego Souza',detail:'Publicação automática da revisão aprovada em 06/08.'},
+    {day:10,kind:'pub',title:'Filas com BullMQ',time:'07:30',state:'pending',owner:'Marina Alves',detail:'Publicação da nova página da seção Backend.'},
+    {day:12,kind:'launch',title:'Assistente de IA v1',time:'10:00',state:'pending',owner:'Guilherme Ramos',detail:'Liberação do assistente para todos os grupos internos.'},
+    {day:18,kind:'pub',title:'Interfaces (revisão)',time:'08:00',state:'pending',owner:'Marina Alves',detail:'Substitui a versão atual pela revisão em andamento.'},
+    {day:25,kind:'launch',title:'Central de chamados',time:'09:00',state:'pending',owner:'Guilherme Ramos',detail:'Abertura da central para os grupos de clientes.'},
+    {day:5,kind:'pub',title:'Introdução ao NestJS',time:'14:00',state:'done',owner:'Diego Souza',detail:'Publicada com sucesso.'},
+  ],
+  pages:[
+    {id:'ts',title:'TypeScript',kind:'folder',depth:0},
+    {id:'ts-int',title:'Interfaces',kind:'page',depth:1,state:'DRAFT',flags:['Em revisão'],updated:'há 2 dias',author:'Marina Alves'},
+    {id:'ts-gen',title:'Generics',kind:'page',depth:1,state:'PUBLISHED',flags:[],updated:'há 3 semanas',author:'Diego Souza'},
+    {id:'ts-uti',title:'Utility types',kind:'page',depth:1,state:'PUBLISHED',flags:['Obsoleta'],updated:'há 4 meses',author:'Diego Souza'},
+    {id:'be',title:'Backend · NestJS',kind:'folder',depth:0},
+    {id:'be-int',title:'Introdução ao NestJS',kind:'page',depth:1,state:'PUBLISHED',flags:['Nova'],updated:'há 3 horas',author:'Diego Souza'},
+    {id:'be-fila',title:'Filas com BullMQ',kind:'page',depth:1,state:'SCHEDULED',flags:[],updated:'há 1 semana',author:'Marina Alves'},
+    {id:'acl',title:'Permissões e ACL',kind:'folder',depth:0},
+    {id:'acl-guia',title:'Guia de ACL',kind:'page',depth:1,state:'FAILED',flags:['Em revisão'],updated:'há 5 horas',author:'Diego Souza'},
+  ],
+};
+
+const STATE_LABEL = {
+  OPEN:['Aberto','badge-blue'], IN_PROGRESS:['Em atendimento','badge-warning'],
+  WAITING_USER:['Aguardando usuário','badge-warning'], WAITING_ADMIN:['Aguardando administrador','badge-warning'],
+  RESOLVED:['Resolvido','badge-success'], CLOSED:['Fechado','badge-neutral'], CANCELLED:['Cancelado','badge-neutral'],
+};
+const PUB_LABEL = {
+  DRAFT:['Rascunho','badge-neutral'], SCHEDULED:['Agendada','badge-blue'],
+  PUBLISHED:['Publicada','badge-success'], FAILED:['Falha na publicação','badge-danger'],
+};
+const PRIO_LABEL = {LOW:['Baixa','dot-low'],MEDIUM:['Média','dot-medium'],HIGH:['Alta','dot-high'],CRITICAL:['Crítica','dot-critical']};
+const badgeState = s => `<span class="badge ${STATE_LABEL[s][1]}"><span class="dot"></span>${STATE_LABEL[s][0]}</span>`;
+const badgePub   = s => `<span class="badge ${PUB_LABEL[s][1]}"><span class="dot"></span>${PUB_LABEL[s][0]}</span>`;
+const dotPrio    = p => `<span class="dot ${PRIO_LABEL[p][1]}" title="${PRIO_LABEL[p][0]}"></span>`;
+const unreadCount = () => DB.notifications.filter(n=>n.unread).length;
+
+/* ============================================================
+   Estado de UI — overlays vivem fora do #app para não
+   re-renderizar a página (preserva foco e rolagem)
+   ============================================================ */
+const UI = {
+  bell:false, help:false, helpTab:'novo', ticketType:'PROBLEMA DE ACESSO',
+  sidebar:false, collapsed:false, cmdk:false, cmdkQuery:'', cmdkIndex:0,
+  drawer:null, modal:null, calView:'cal',
+  userTab:'perfil', selectedPage:'ts-int',
+};
+
+function toast(text, kind='info'){
+  const el=document.createElement('div');
+  el.className='toast'; el.dataset.kind=kind; el.setAttribute('role','status'); el.textContent=text;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(()=>el.remove(),4500);
+}
+const go = h => { if(location.hash!==h) location.hash=h; else render(); };
+const toggleTheme = () => {
+  const r=document.documentElement;
+  r.dataset.theme = r.dataset.theme==='dark' ? 'light' : 'dark';
+};
+
+/* ============================================================
+   Navegação — mapa de rotas (também alimenta a paleta ⌘K)
+   ============================================================ */
+const NAV = [
+  {group:'Biblioteca', items:[
+    {href:'#/',                  ico:'home',     label:'Início'},
+    {href:'#/busca',             ico:'search',   label:'Pesquisa'},
+    {href:'#/p/interfaces',      ico:'book',     label:'Página de exemplo'},
+  ]},
+  {group:'Atendimento', items:[
+    {href:'#/chamados',          ico:'ticket',   label:'Meus chamados', count:()=>2},
+    {href:'#/admin/chamados',    ico:'chat',     label:'Fila de chamados', count:()=>DB.tickets.length},
+  ]},
+  {group:'Comunicação', items:[
+    {href:'#/notificacoes',      ico:'bell',     label:'Notificações', count:unreadCount},
+  ]},
+  {group:'Inteligência', items:[
+    {href:'#/assistente',        ico:'ai',       label:'Assistente de IA'},
+    {href:'#/admin/ia/provedores',ico:'plug',    label:'Provedores de LLM'},
+  ]},
+  {group:'Administração', items:[
+    {href:'#/admin',             ico:'grid',     label:'Painel'},
+    {href:'#/admin/conteudo',    ico:'tree',     label:'Conteúdo e flags'},
+    {href:'#/admin/agendamentos',ico:'calendar', label:'Agendamentos'},
+    {href:'#/admin/usuarios',    ico:'users',    label:'Usuários'},
+  ]},
+];
+// destaca o item de menu correto mesmo em sub-rotas
+const NAV_ALIAS = [
+  [/^#\/chamados\/\d+$/, '#/chamados'],
+  [/^#\/admin\/usuarios\/\d+$/, '#/admin/usuarios'],
+  [/^#\/admin\/conteudo\/editar$/, '#/admin/conteudo'],
+  [/^#\/p\//, '#/p/interfaces'],
+];
+function activeNav(){
+  const h = location.hash || '#/';
+  for(const [re,target] of NAV_ALIAS) if(re.test(h)) return target;
+  return h;
+}
+
+/* ============================================================
+   Shell
+   ============================================================ */
+function sidebar(){
+  const act = activeNav();
+  const groups = NAV.map(g=>`
+    <nav class="nav-group">
+      <div class="nav-group-title">${g.group}</div>
+      ${g.items.map(it=>{
+        const c = it.count ? it.count() : 0;
+        return `<a class="nav-item" href="${it.href}" title="${it.label}" ${act===it.href?'aria-current="page"':''}>
+          ${I[it.ico]}<span>${it.label}</span>${c?`<span class="nav-count">${c}</span>`:''}</a>`;
+      }).join('')}
+    </nav>`).join('');
+  return `<aside class="sidebar" data-open="${UI.sidebar}" data-collapsed="${UI.collapsed}">
+    <a class="sidebar-brand" href="#/">${mark('sm')}<span>GRM</span></a>
+    ${groups}
+    <div style="margin-top:auto;display:flex;flex-direction:column;gap:2px">
+      <button class="nav-item hide-mobile" data-action="collapse" style="border:none;background:none;width:100%">
+        ${I.panelLeft}<span>Recolher menu</span></button>
+      <a class="nav-item" href="#/entrar">${I.lock}<span>Sair</span></a>
+    </div>
+  </aside>`;
+}
+
+function topbar(title, opts={}){
+  return `<header class="topbar">
+    <button class="btn btn-icon btn-ghost only-mobile" data-action="toggle-sidebar" aria-label="Abrir menu">${I.menu}</button>
+    <span class="topbar-title">${title}</span>
+    <button class="cmd-trigger" data-action="cmdk">${I.search}<span>Buscar ou navegar</span><kbd>Ctrl K</kbd></button>
+    <div class="topbar-right">
+      ${opts.presence?`<span class="badge badge-success hide-mobile"><span class="dot" style="background:var(--success)"></span> Você está online</span>`:''}
+      <button class="btn btn-icon btn-ghost" data-action="theme" aria-label="Alternar tema">${I.sun}</button>
+      <button class="btn btn-icon btn-ghost bell" data-action="bell" aria-label="Notificações" aria-expanded="${UI.bell}">
+        ${I.bell}${unreadCount()?`<span class="bell-badge">${unreadCount()}</span>`:''}
+      </button>
+      <span class="avatar" data-presence="online" title="${DB.user.name}">${DB.user.initials}</span>
+    </div>
+  </header>`;
+}
+
+function shell(title, content, opts={}){
+  return `<div class="shell">${sidebar()}
+    <div class="main">${topbar(title,opts)}<div class="page">${content}</div></div>
+  </div>`;
+}
+const crumb = (...parts) => `<div class="breadcrumb">${parts.map((p,i)=>
+  typeof p==='string' ? `<span style="color:var(--text)">${p}</span>`
+  : `<a href="${p[1]}">${p[0]}</a>`).join(` ${I.chevron} `)}</div>`;
+
+/* ============================================================
+   Overlays (renderizados separadamente do #app)
+   ============================================================ */
+function bellPopover(){
+  if(!UI.bell) return '';
+  const items = DB.notifications.slice(0,4).map(n=>`
+    <div class="notif-item" data-go="${n.to}">
+      <span class="notif-ico">${I[n.ico]||I.bell}</span>
+      <div class="notif-body">
+        <div class="notif-text"><b>${n.title}</b> — ${n.text}</div>
+        <div class="caption" style="margin-top:2px">${n.time}</div>
+      </div>
+      <span class="dot ${n.unread?'dot-unread':'dot-read'}" style="margin-top:6px"></span>
+    </div>`).join('');
+  return `<div class="popover" role="dialog" aria-label="Notificações">
+    <div class="popover-head">Notificações
+      <span class="badge badge-blue" style="margin-left:auto">${unreadCount()} não lidas</span></div>
+    ${items}
+    <div class="popover-foot">
+      <button class="btn btn-ghost btn-sm" data-go="#/notificacoes">Ver todas</button>
+      <span class="spacer"></span>
+      <button class="btn btn-ghost btn-sm" data-action="read-all">Marcar todas como lidas</button>
+    </div>
+  </div>`;
+}
+
+function helpPanel(){
+  if(!UI.help) return '';
+  const types=['BUG','FEEDBACK','SUGESTÃO','DÚVIDA','PROBLEMA DE ACESSO','OUTRO'];
+  const novo=`
+    <div class="field"><span class="label">Tipo</span>
+      <div class="chips">${types.map(t=>`<button class="chip" data-action="pick-type" data-type="${t}" aria-pressed="${UI.ticketType===t}">${t}</button>`).join('')}</div></div>
+    <div class="field"><label class="label" for="tk-subject">Assunto</label>
+      <input class="input" id="tk-subject" placeholder="Resuma o problema em uma frase"></div>
+    <div class="field"><label class="label" for="tk-desc">Descrição</label>
+      <textarea class="textarea" id="tk-desc" placeholder="O que você esperava e o que aconteceu?"></textarea></div>
+    <div class="field"><span class="label">Página atual</span>
+      <input class="input" value="TypeScript › Interfaces" aria-label="Página atual detectada"></div>
+    <div class="field"><span class="label">Sua avaliação de urgência</span>
+      <div class="chips">${['Baixa','Média','Alta','Crítica'].map((p,i)=>`<button class="chip" aria-pressed="${i===1}" data-action="noop">${p}</button>`).join('')}</div></div>
+    <button class="btn btn-secondary btn-sm" data-action="attach" style="align-self:flex-start">${I.attach} Anexar imagem <span class="caption">(até 3)</span></button>
+    <details><summary class="caption" style="cursor:pointer">Dados técnicos incluídos automaticamente</summary>
+      <div class="mono muted" style="padding-top:8px">navegador: Chrome 128 · macOS 15.2<br>resolução: 1512×982 · versão: 1.4.2<br>rota: /p/typescript/interfaces · id: pg_8f21</div></details>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn btn-ghost" data-action="close-help">Cancelar</button>
+      <button class="btn btn-primary" data-action="send-ticket">Enviar chamado</button>
+    </div>`;
+  const meus = DB.tickets.filter(t=>t.user===DB.user.name).map(t=>`
+    <div class="card card-link" data-go="#/chamados/${t.id}" style="padding:var(--s3) var(--s4)">
+      <div class="row"><span class="body-strong" style="flex:1;min-width:0">${t.subject}</span>
+        ${t.unread?'<span class="dot dot-unread"></span>':''}</div>
+      <div class="row" style="margin-top:8px">${badgeState(t.state)}<span class="caption">${t.last}</span></div>
+    </div>`).join('');
+  return `<div class="panel" role="dialog" aria-label="Ajuda e feedback">
+    <div class="panel-head"><span class="h3">Ajuda e feedback</span><span class="spacer"></span>
+      <button class="btn btn-icon btn-ghost btn-sm" data-action="close-help" aria-label="Fechar">${I.close}</button></div>
+    <div class="panel-tabs tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected="${UI.helpTab==='novo'}" data-action="help-tab" data-tab="novo">Novo chamado</button>
+      <button class="tab" role="tab" aria-selected="${UI.helpTab==='meus'}" data-action="help-tab" data-tab="meus">Meus chamados</button>
+    </div>
+    <div class="panel-body">${UI.helpTab==='novo'?novo:meus}</div>
+  </div>`;
+}
+
+function fab(){
+  if(location.hash==='#/entrar') return '';
+  return `<button class="fab ${UI.help?'':''}" data-action="toggle-help" aria-label="Ajuda e feedback" aria-expanded="${UI.help}">
+    ${UI.help?I.close:I.help}${!UI.help?'<span class="fab-badge">1</span>':''}</button>`;
+}
+
+/* paleta de comandos ⌘K */
+function cmdkCommands(){
+  const nav = NAV.flatMap(g=>g.items.map(it=>({group:'Ir para',label:it.label,hint:g.group,ico:it.ico,go:it.href})));
+  const acts = [
+    {group:'Ações',label:'Abrir novo chamado',ico:'ticket',act:'new-ticket'},
+    {group:'Ações',label:'Marcar todas as notificações como lidas',ico:'bell',act:'read-all'},
+    {group:'Ações',label:'Alternar tema claro / escuro',ico:'sun',act:'theme'},
+    {group:'Ações',label:'Recolher ou expandir o menu',ico:'panelLeft',act:'collapse'},
+  ];
+  const tks = DB.tickets.map(t=>({group:'Chamados',label:`#${t.id} · ${t.subject}`,ico:'ticket',go:`#/chamados/${t.id}`}));
+  const usr = DB.users.map(u=>({group:'Usuários',label:u.name,hint:u.role,ico:'users',go:`#/admin/usuarios/${u.id}`}));
+  return [...nav,...acts,...tks,...usr];
+}
+function cmdkFiltered(){
+  const q = UI.cmdkQuery.trim().toLowerCase();
+  const all = cmdkCommands();
+  if(!q) return all.slice(0,9);
+  const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  return all.filter(c=>norm(c.label).includes(norm(q))||norm(c.group).includes(norm(q))).slice(0,10);
+}
+function cmdkListHTML(){
+  const list = cmdkFiltered();
+  if(UI.cmdkIndex >= list.length) UI.cmdkIndex = Math.max(0,list.length-1);
+  if(!list.length) return `<div class="cmdk-group">Nada encontrado</div>
+    <div class="cmdk-item"><b class="muted">Tente outro termo, ou abra um chamado de dúvida.</b></div>`;
+  let html='', last='';
+  list.forEach((c,i)=>{
+    if(c.group!==last){ html+=`<div class="cmdk-group">${c.group}</div>`; last=c.group; }
+    html+=`<div class="cmdk-item" data-active="${i===UI.cmdkIndex}" data-cmd="${i}">
+      ${I[c.ico]||I.search}<b>${c.label}</b>${c.hint?`<span class="cmdk-hint">${c.hint}</span>`:''}</div>`;
+  });
+  return html;
+}
+// atualiza só a lista — o campo de texto continua vivo, o cursor não salta
+function refreshCmdkList(){
+  const el = document.querySelector('.cmdk-list');
+  if(!el) return;
+  el.innerHTML = cmdkListHTML();
+  const active = el.querySelector('[data-active="true"]');
+  if(active) active.scrollIntoView({block:'nearest'});
+}
+function cmdkPalette(){
+  if(!UI.cmdk) return '';
+  const safe = String(UI.cmdkQuery).replace(/"/g,'&quot;');
+  return `<div class="scrim" data-action="close-cmdk"></div>
+  <div class="cmdk" role="dialog" aria-label="Paleta de comandos">
+    <input class="cmdk-input" id="cmdk-input" placeholder="Buscar telas, chamados, usuários…" value="${safe}" autocomplete="off">
+    <div class="cmdk-list">${cmdkListHTML()}</div>
+    <div class="cmdk-foot"><span>↑↓ navegar</span><span>↵ abrir</span><span>esc fechar</span></div>
+  </div>`;
+}
+
+/* drawer de agendamento */
+function scheduleDrawer(){
+  if(!UI.drawer) return '';
+  const ev = UI.drawer;
+  const stateBadge = ev.state==='failed'?'<span class="badge badge-danger">Falhou</span>'
+    : ev.state==='done'?'<span class="badge badge-success"><span class="dot"></span>Concluído</span>'
+    : '<span class="badge badge-blue"><span class="dot"></span>Pendente</span>';
+  return `<div class="scrim" data-action="close-drawer"></div>
+  <aside class="drawer" role="dialog" aria-label="Detalhe do agendamento">
+    <div class="drawer-head">
+      <span class="h3">${ev.title}</span><span class="spacer"></span>
+      <button class="btn btn-icon btn-ghost btn-sm" data-action="close-drawer" aria-label="Fechar">${I.close}</button>
+    </div>
+    <div class="drawer-body">
+      <div class="row">${stateBadge}
+        <span class="badge badge-outline"><span class="dot ${ev.kind==='pub'?'dot-pub':'dot-launch'}"></span>
+        ${ev.kind==='pub'?'Publicação':'Lançamento'}</span></div>
+      <p class="muted" style="margin:0">${ev.detail}</p>
+      <div>
+        <div class="kv"><span class="muted">Data</span><b>${String(ev.day).padStart(2,'0')}/08/2026 às ${ev.time}</b></div>
+        <div class="kv"><span class="muted">Responsável</span><b>${ev.owner}</b></div>
+        <div class="kv"><span class="muted">Job (BullMQ)</span><b class="mono">pub:${ev.kind}:${ev.day}08</b></div>
+        <div class="kv"><span class="muted">Tentativas</span><b>${ev.state==='failed'?'3 de 3':'0 de 3'}</b></div>
+      </div>
+      ${ev.state==='failed'?`<div class="notice notice-danger">
+        <div><span class="body-strong">A publicação não foi concluída.</span>
+        <span class="muted">O job retornou erro de validação: a página tem um bloco HTML sem fechamento.</span></div></div>
+        <button class="btn btn-primary" data-action="retry-job">${I.refresh} Tentar publicar novamente</button>`:''}
+      <button class="btn btn-secondary" data-action="reschedule">${I.calendar} Reagendar</button>
+      <button class="btn btn-ghost" data-action="close-drawer">Fechar</button>
+    </div>
+  </aside>`;
+}
+
+/* modal genérico de confirmação */
+function modalView(){
+  if(!UI.modal) return '';
+  const m = UI.modal;
+  return `<div class="scrim" data-action="close-modal"></div>
+  <div class="modal" role="dialog" aria-label="${m.title}">
+    <div class="h2">${m.title}</div>
+    <p class="muted" style="margin:0">${m.body}</p>
+    ${m.field?`<div class="field"><label class="label">${m.field}</label><input class="input" placeholder="${m.placeholder||''}"></div>`:''}
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn btn-ghost" data-action="close-modal">Cancelar</button>
+      <button class="btn ${m.danger?'btn-danger':'btn-primary'}" data-action="confirm-modal">${m.confirm}</button>
+    </div>
+  </div>`;
+}
+
+function renderOverlays(){
+  document.getElementById('overlays').innerHTML =
+    bellPopover() + helpPanel() + fab() + scheduleDrawer() + modalView() + cmdkPalette();
+  const input = document.getElementById('cmdk-input');
+  if(input){ input.focus(); input.setSelectionRange(input.value.length,input.value.length); }
+}
+
+/* ============================================================
+   TELAS
+   ============================================================ */
+function viewLogin(){
+  return `<div class="login">
+    <div class="login-brand">${mark('md')}<h1>GRM</h1><div class="tagline">Code. Create. Conquer.</div></div>
+    <div class="login-card">
+      <div class="field"><label class="label" for="email">E-mail</label>
+        <input class="input" id="email" type="email" value="guilherme@grm.dev" autocomplete="username"></div>
+      <div class="field"><label class="label" for="senha">Senha</label>
+        <input class="input" id="senha" type="password" value="••••••••" autocomplete="current-password"></div>
+      <button class="btn btn-primary btn-lg" data-action="login">Entrar</button>
+      <button class="btn btn-ghost btn-sm" data-action="noop">Esqueci minha senha</button>
+    </div>
+  </div>`;
+}
+
+function viewHome(){
+  const cats = DB.categories.map(c=>`
+    <div class="card card-link" data-go="#/p/interfaces">
+      <div class="row" style="margin-bottom:12px">${mark('md')}<span class="caption">${c.count} páginas</span></div>
+      <div class="h3" style="margin-bottom:6px">${c.title}</div>
+      <p class="muted" style="margin:0">${c.desc}</p>
+    </div>`).join('');
+  const recent = DB.recent.map(r=>`
+    <div class="notif-item" data-go="#/p/interfaces" style="border-radius:var(--r-sm)">
+      <div class="notif-body"><div class="body-strong">${r.title}</div>
+        <div class="caption" style="margin-top:2px">${r.time}</div></div>
+      <span class="badge ${r.flag==='Nova'?'badge-blue':r.flag==='Em revisão'?'badge-warning':'badge-outline'}">${r.flag}</span>
+    </div>`).join('');
+  return `<header class="public-top">
+    <a class="sidebar-brand" href="#/" style="padding-left:0">${mark('sm')}<span>GRM</span></a>
+    <span class="spacer"></span>
+    <button class="cmd-trigger hide-mobile" data-action="cmdk">${I.search}<span>Buscar</span><kbd>Ctrl K</kbd></button>
+    <button class="btn btn-icon btn-ghost" data-action="theme" aria-label="Alternar tema">${I.sun}</button>
+    <button class="btn btn-secondary" data-go="#/chamados">Área autenticada</button>
+  </header>
+  <div class="page">
+    <section class="hero">
+      <div class="orbit-rule"></div>
+      <h1 class="display" style="max-width:640px">O que você procura?</h1>
+      <div class="hero-search">${I.search}
+        <input class="input" placeholder="Busque por interfaces, ACL, filas, deploy…" data-action="focus-search" aria-label="Buscar na documentação">
+        <kbd>/</kbd></div>
+      <p class="muted" style="margin:0">Busca por texto e por significado — descreva o problema com suas palavras.</p>
+    </section>
+    <section style="margin-top:var(--s7)">
+      <div class="eyebrow" style="margin-bottom:var(--s4)">Categorias</div>
+      <div class="grid grid-3">${cats}</div>
+    </section>
+    <section style="margin-top:var(--s7);max-width:720px">
+      <div class="eyebrow" style="margin-bottom:var(--s3)">Atualizações recentes</div>${recent}
+    </section>
+  </div>`;
+}
+
+function viewArticle(){
+  return `${topbar('TypeScript › Interfaces')}
+  <div class="page">
+    <div class="article-layout">
+      <div class="tree">
+        <div class="tree-node" data-go="#/">${I.chevronDown} TypeScript</div>
+        <div class="tree-node tree-child" data-go="#/p/interfaces" aria-current="page">Interfaces</div>
+        <div class="tree-node tree-child" data-go="#/p/generics">Generics</div>
+        <div class="tree-node tree-child" data-go="#/p/utility">Utility types</div>
+        <div class="tree-node" data-go="#/">${I.chevron} Backend · NestJS</div>
+        <div class="tree-node" data-go="#/">${I.chevron} Permissões e ACL</div>
+      </div>
+      <article class="prose">
+        ${crumb(['Biblioteca','#/'],['TypeScript','#/'],'Interfaces')}
+        <div class="notice"><span class="badge badge-warning"><span class="dot"></span>Em revisão</span>
+          <div><span class="body-strong">Esta página está em revisão.</span>
+          <span class="muted">O conteúdo pode mudar antes da publicação. Visível apenas para quem tem permissão de rascunho.</span></div></div>
+        <h1>Interfaces</h1>
+        <div class="caption" style="margin-bottom:var(--s5)">Atualizada há 2 dias por Marina Alves · 6 min de leitura</div>
+        <p>Uma <code>interface</code> descreve o formato esperado de um objeto sem produzir código em tempo de execução. Ela existe apenas durante a checagem de tipos e desaparece na compilação.</p>
+        <h2 id="s1">Quando usar interface</h2>
+        <p>Prefira <code>interface</code> quando o contrato for público — algo que outros módulos vão implementar ou estender. O <em>declaration merging</em> permite que consumidores adicionem campos sem alterar a definição original.</p>
+        <ul><li>Contratos de provider no NestJS</li><li>Formatos de resposta compartilhados entre front e back</li><li>Pontos de extensão de bibliotecas internas</li></ul>
+        <h2 id="s2">Interface versus type</h2>
+        <p>Use <code>type</code> para uniões, interseções e tipos utilitários. Use <code>interface</code> para a forma de objetos que fazem parte de um contrato estável.</p>
+        <h2 id="s3">Armadilhas comuns</h2>
+        <p>Uma interface vazia aceita qualquer objeto — o compilador não reclama e o erro só aparece em produção. Ative <code>noImplicitAny</code> para reduzir esse risco.</p>
+        <div class="feedback-bar"><span class="body-strong">Isso ajudou?</span>
+          <button class="btn btn-secondary btn-sm" data-action="helpful">Sim</button>
+          <button class="btn btn-secondary btn-sm" data-action="not-helpful">Não</button>
+          <span class="spacer"></span>
+          <button class="btn btn-ghost btn-sm" data-go="#/assistente">${I.ai} Perguntar ao assistente</button></div>
+      </article>
+      <nav class="toc" aria-label="Nesta página">
+        <div class="eyebrow">Nesta página</div>
+        <a href="#s1">Quando usar interface</a><a href="#s2">Interface versus type</a><a href="#s3">Armadilhas comuns</a>
+      </nav>
+    </div>
+  </div>`;
+}
+
+function viewSearch(){
+  const rel = n => `<span class="relevance" title="Relevância semântica">${[0,1,2].map(i=>`<i class="${i<n?'on':''}"></i>`).join('')}</span>`;
+  const results = DB.results.map(r=>`
+    <div class="result" data-go="#/p/interfaces">
+      <h3 class="result-title">${r.title}</h3>
+      <p style="margin:0 0 8px">${r.snippet}</p>
+      <div class="row"><span class="caption">${r.path}</span><span class="spacer"></span>${rel(r.rel)}</div>
+    </div>`).join('');
+  return shell('Pesquisa',`
+    <div class="page-head"><div class="grow">
+      <div class="hero-search" style="max-width:640px">${I.search}
+        <input class="input" value="interface" aria-label="Termo de busca"></div>
+      <p class="page-sub">4 resultados para <b>interface</b> · busca por texto e significado</p>
+    </div></div>
+    <div class="toolbar">
+      <button class="chip" aria-pressed="true">Todas as categorias</button>
+      <button class="chip" aria-pressed="false">TypeScript</button>
+      <button class="chip" aria-pressed="false">Backend</button>
+      <button class="chip" aria-pressed="false">Atualizadas este mês</button>
+    </div>${results}
+    <div class="card" style="margin-top:var(--s5);display:flex;align-items:center;gap:var(--s4);flex-wrap:wrap">
+      <span class="notif-ico" style="width:36px;height:36px">${I.ai}</span>
+      <div style="flex:1;min-width:200px"><div class="body-strong">Não achou o que precisava?</div>
+        <div class="muted">O assistente pode combinar várias páginas para responder sua pergunta.</div></div>
+      <button class="btn btn-primary" data-go="#/assistente">Perguntar ao assistente</button>
+    </div>`);
+}
+
+function viewTickets(){
+  const mine = DB.tickets.filter(t=>t.user===DB.user.name);
+  const rows = mine.map(t=>`
+    <tr data-go="#/chamados/${t.id}">
+      <td><div class="body-strong">${t.subject}</div><div class="caption">${t.page}</div></td>
+      <td><span class="badge badge-outline">${t.type}</span></td>
+      <td>${badgeState(t.state)}</td>
+      <td class="caption">${t.last}${t.unread?' <span class="dot dot-unread" style="margin-left:4px"></span>':''}</td>
+      <td class="caption">${t.created}</td>
+    </tr>`).join('');
+  return shell('Meus chamados',`
+    <div class="page-head"><div class="grow">
+      <h1 class="display">Meus chamados</h1>
+      <p class="page-sub">Acompanhe o que você relatou e responda quando a equipe precisar de mais informação.</p>
+    </div><button class="btn btn-primary" data-action="new-ticket">${I.plus} Novo chamado</button></div>
+    <div class="toolbar">
+      <button class="chip" aria-pressed="true">Todos</button>
+      <button class="chip" aria-pressed="false">Abertos</button>
+      <button class="chip" aria-pressed="false">Resolvidos</button>
+    </div>
+    <div class="table-wrap"><table class="table"><thead><tr><th>Assunto</th><th>Tipo</th><th>Estado</th><th>Última mensagem</th><th>Aberto em</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>`);
+}
+
+function viewTicket(id){
+  const t = DB.tickets.find(x=>x.id===Number(id)) || DB.tickets[0];
+  const closed = t.state==='CLOSED';
+  const msgs = DB.thread.map(m=>`
+    <div class="msg ${m.from==='user'?'msg-mine':''}">
+      <span class="avatar" ${m.from==='admin'?'data-presence="online"':''}>${m.initials}</span>
+      <div><div class="bubble">${m.text}
+        ${m.attach?`<div class="msg-attach"><span>${m.attach}</span></div>`:''}</div>
+        <div class="msg-meta">${m.name} · ${m.time}</div></div>
+    </div>`).join('');
+  return shell(`Chamado #${t.id}`,`
+    ${crumb(['Meus chamados','#/chamados'],`#${t.id}`)}
+    <div class="page-head" style="align-items:center">
+      <button class="btn btn-icon btn-ghost" data-go="#/chamados" aria-label="Voltar">${I.back}</button>
+      <div class="grow"><h1 class="h2">${t.subject}</h1>
+        <p class="page-sub caption">Aberto por ${t.user} · ${t.created} · Página: ${t.page}</p></div>
+      ${badgeState(t.state)}
+    </div>
+    <div class="card" style="padding:0 var(--s5) var(--s5)">
+      <div class="chat">${msgs}
+        ${closed?'':`<div class="msg"><span class="avatar" data-presence="online">MA</span>
+          <div class="bubble"><span class="typing"><i></i><i></i><i></i></span></div></div>`}
+      </div>
+      ${closed
+        ? `<div class="notice" style="margin:var(--s4) 0 0"><div>
+            <span class="body-strong">Este chamado está fechado.</span>
+            <span class="muted">O prazo de reabertura (7 dias) expirou.</span></div></div>
+           <button class="btn btn-secondary" style="margin-top:var(--s3)" data-action="new-ticket">Abrir novo chamado relacionado</button>`
+        : `<div class="composer">
+            <textarea class="textarea" placeholder="Escreva sua resposta" aria-label="Mensagem"></textarea>
+            <button class="btn btn-icon btn-secondary" data-action="attach" aria-label="Anexar imagem">${I.attach}</button>
+            <button class="btn btn-primary" data-action="send-msg">${I.send} Enviar</button></div>
+           <div class="caption" style="margin-top:8px">Até 3 imagens por mensagem · PNG, JPEG ou WebP · 2 MB cada</div>`}
+    </div>
+    ${closed?'':`<div style="display:flex;gap:var(--s2);margin-top:var(--s5);flex-wrap:wrap">
+      <button class="btn btn-secondary" data-action="resolve">${I.check} Marcar como resolvido</button>
+      <button class="btn btn-ghost" data-action="cancel-ticket">Cancelar chamado</button></div>`}`);
+}
+
+function viewAdminTickets(){
+  const rows = DB.tickets.map(t=>`
+    <tr data-go="#/chamados/${t.id}">
+      <td>${dotPrio(t.priority)}</td>
+      <td><div class="body-strong">${t.subject}</div><div class="caption">#${t.id} · ${t.page}</div></td>
+      <td><div class="row"><span class="avatar avatar-sm">${t.initials}</span>${t.user}</div></td>
+      <td>${badgeState(t.state)}</td>
+      <td class="caption">${t.assignee ?? '<span class="badge badge-blue"><span class="dot"></span>Não atribuído</span>'}</td>
+      <td><span class="caption" style="${t.overdue?'color:var(--danger);font-weight:600':''}">${t.age}</span></td>
+      <td><div class="row-actions"><button class="btn btn-sm btn-secondary" data-action="assign-me">Atribuir a mim</button></div></td>
+    </tr>`).join('');
+  return shell('Fila de chamados',`
+    <div class="page-head"><div class="grow">
+      <h1 class="display">Fila de chamados</h1>
+      <p class="page-sub">5 chamados na fila · 1 acima do prazo de atendimento</p></div></div>
+    <div class="grid grid-4" style="margin-bottom:var(--s5)">
+      ${[['Abertos','5',''],['Prazo estourado','1','danger'],['Resolvidos hoje','3','success'],['Atendentes online','2','']]
+        .map(([l,v,k])=>`<div class="card"><div class="caption">${l}</div>
+        <div class="display" style="margin-top:6px;color:${k==='danger'?'var(--danger)':k==='success'?'var(--success)':'var(--text)'}">${v}</div></div>`).join('')}
+    </div>
+    <div class="toolbar">
+      <button class="chip" aria-pressed="true">Todos os estados</button>
+      <button class="chip" aria-pressed="false">Crítica e alta</button>
+      <button class="chip" aria-pressed="false">Não atribuídos</button>
+      <span class="spacer"></span>
+      <span class="caption hide-mobile">Prioridade: <span class="dot dot-critical"></span> crítica
+        <span class="dot dot-high"></span> alta <span class="dot dot-medium"></span> média
+        <span class="dot dot-low"></span> baixa</span>
+    </div>
+    <div class="table-wrap"><table class="table"><thead><tr><th style="width:32px"></th><th>Assunto</th><th>Usuário</th>
+      <th>Estado</th><th>Atribuído</th><th>Aberto há</th><th></th></tr></thead>
+    <tbody>${rows}</tbody></table></div>`,{presence:true});
+}
+
+function viewNotifications(){
+  const body = ['Hoje','Ontem'].map(g=>{
+    const items = DB.notifications.filter(n=>n.group===g);
+    if(!items.length) return '';
+    return `<div class="eyebrow" style="margin:var(--s5) 0 var(--s2)">${g}</div>
+      ${items.map(n=>`<div class="notif-item" data-go="${n.to}" style="border-radius:var(--r-sm)">
+        <span class="notif-ico">${I[n.ico]||I.bell}</span>
+        <div class="notif-body"><div class="notif-text"><b>${n.title}</b> — ${n.text}</div>
+          <div class="caption" style="margin-top:2px">${n.time}</div></div>
+        <span class="dot ${n.unread?'dot-unread':'dot-read'}" style="margin-top:6px"></span></div>`).join('')}`;
+  }).join('');
+  return shell('Notificações',`
+    <div class="page-head"><div class="grow">
+      <h1 class="display">Notificações</h1>
+      <p class="page-sub">${unreadCount()} não lidas</p></div>
+      <button class="btn btn-secondary" data-action="read-all">Marcar todas como lidas</button></div>
+    <div class="toolbar">
+      <button class="chip" aria-pressed="true">Todas</button>
+      <button class="chip" aria-pressed="false">Chamados</button>
+      <button class="chip" aria-pressed="false">Publicação</button>
+      <button class="chip" aria-pressed="false">Conta</button></div>
+    ${body}`);
+}
+
+function viewAssistant(){
+  return shell('Assistente de IA',`
+    <div class="page-head"><div class="grow">
+      <h1 class="display">Assistente</h1>
+      <p class="page-sub">Responde com base nas páginas que você tem permissão de ver — e cita a fonte.</p></div>
+      <button class="btn btn-secondary" data-action="noop">${I.expand} Abrir em painel</button></div>
+    <div class="card" style="max-width:820px;padding:0 var(--s5) var(--s5)">
+      <div class="chat">
+        <div class="msg"><span class="avatar">${I.ai}</span>
+          <div><div class="bubble">Posso ajudar com a documentação. Pergunte com suas palavras — não precisa acertar o termo exato.</div></div></div>
+        <div class="msg msg-mine"><span class="avatar">GR</span>
+          <div><div class="bubble">Como faço para restringir uma página só para um grupo?</div></div></div>
+        <div class="msg"><span class="avatar">${I.ai}</span>
+          <div><div class="bubble">Você define a permissão no nó da árvore de conhecimento, não na página isolada. Abra <b>Administração › Usuários › Permissões (ACL)</b>, localize o nó e marque o acesso para o grupo desejado. Nós filhos herdam a regra do pai — no painel, um nó cinza indica herança e não restrição explícita.<span class="cursor-blink"></span>
+            <div class="assistant-sources">
+              <div class="source" data-go="#/p/interfaces"><b>Guia de ACL</b>Permissões › Guia de ACL · herança na árvore</div>
+              <div class="source" data-go="#/admin/usuarios/1"><b>Papéis e grupos</b>Permissões › Papéis · diferença entre papel e grupo</div>
+              <div class="source" data-go="#/admin/conteudo"><b>Árvore de conhecimento</b>Backend › Estrutura · propagação de nós</div>
+            </div></div>
+            <div class="msg-meta">3 fontes citadas ·
+              <button class="btn btn-ghost btn-sm" data-action="helpful">Útil</button>
+              <button class="btn btn-ghost btn-sm" data-action="not-helpful">Não ajudou</button></div></div></div>
+      </div>
+      <div class="composer">
+        <textarea class="textarea" placeholder="Pergunte algo sobre a documentação" aria-label="Pergunta"></textarea>
+        <button class="btn btn-primary" data-action="send-ai">${I.send} Enviar</button></div>
+      <div class="chips" style="margin-top:var(--s3)">
+        <button class="chip" data-action="noop">Como abro um chamado?</button>
+        <button class="chip" data-action="noop">O que é declaration merging?</button>
+        <button class="chip" data-action="noop">Como agendo uma publicação?</button></div>
+    </div>`);
+}
+
+/* ---------- Painel administrativo ---------- */
+function viewAdminHome(){
+  const attention = [
+    {ico:'ticket',title:'#1039 · Erro 500 ao salvar rascunho',sub:'Crítica · aberto há 18h · aguardando usuário',badge:'<span class="badge badge-outline"><span class="dot dot-critical"></span>Crítica</span>',to:'#/chamados/1039'},
+    {ico:'up',title:'Falha na publicação de "Guia de ACL"',sub:'Job pub:acl-guia falhou 3 vezes',badge:'<span class="badge badge-danger">Falhou</span>',to:'#/admin/agendamentos'},
+    {ico:'shield',title:'Conta bloqueada: teste@grm.dev',sub:'Bloqueio automático após tentativas de acesso',badge:'<span class="badge badge-neutral"><span class="dot"></span>Conta</span>',to:'#/admin/usuarios'},
+    {ico:'ticket',title:'#1041 · Sugestão sem responsável',sub:'Aberto há 2h e ainda não atribuído',badge:'<span class="badge badge-blue"><span class="dot"></span>Não atribuído</span>',to:'#/admin/chamados'},
+  ].map(a=>`<div class="notif-item" data-go="${a.to}" style="border-radius:var(--r-sm)">
+      <span class="notif-ico">${I[a.ico]}</span>
+      <div class="notif-body"><div class="body-strong">${a.title}</div>
+        <div class="caption" style="margin-top:2px">${a.sub}</div></div>
+      <div class="row">${a.badge}</div></div>`).join('');
+  const stats = [
+    ['Chamados abertos','5','#/admin/chamados',''],
+    ['Prazo estourado','1','#/admin/chamados','danger'],
+    ['Publicações hoje','2','#/admin/agendamentos',''],
+    ['Usuários online','2','#/admin/usuarios','success'],
+  ].map(([l,v,to,k])=>`<div class="card card-link" data-go="${to}">
+      <div class="caption">${l}</div>
+      <div class="display" style="margin-top:6px;color:${k==='danger'?'var(--danger)':k==='success'?'var(--success)':'var(--text)'}">${v}</div>
+    </div>`).join('');
+  return shell('Painel',`
+    <div class="page-head"><div class="grow">
+      <h1 class="display">Painel</h1>
+      <p class="page-sub">Sexta, 7 de agosto de 2026 · o que precisa da sua atenção agora.</p></div>
+      <button class="btn btn-secondary" data-go="#/admin/conteudo">${I.plus} Nova página</button></div>
+    <div class="grid grid-4" style="margin-bottom:var(--s6)">${stats}</div>
+    <div class="eyebrow" style="margin-bottom:var(--s3)">Precisa de atenção</div>
+    ${attention}
+    <div class="grid grid-2" style="margin-top:var(--s6)">
+      <div class="card"><div class="h3" style="margin-bottom:var(--s3)">Próximos agendamentos</div>
+        ${DB.schedule.filter(s=>s.state==='pending').slice(0,3).map(s=>`
+          <div class="kv"><span class="row"><span class="dot ${s.kind==='pub'?'dot-pub':'dot-launch'}"></span>${s.title}</span>
+          <b>${String(s.day).padStart(2,'0')}/08 · ${s.time}</b></div>`).join('')}
+        <button class="btn btn-ghost btn-sm" style="margin-top:var(--s3)" data-go="#/admin/agendamentos">Ver calendário</button></div>
+      <div class="card"><div class="h3" style="margin-bottom:var(--s3)">Saúde da IA</div>
+        <div class="kv"><span class="muted">Provedor ativo</span><b>Anthropic · claude-sonnet-5</b></div>
+        <div class="kv"><span class="muted">Latência média</span><b>620 ms</b></div>
+        <div class="kv"><span class="muted">Páginas indexadas</span><b>74 de 74</b></div>
+        <button class="btn btn-ghost btn-sm" style="margin-top:var(--s3)" data-go="#/admin/ia/provedores">Configurar provedores</button></div>
+    </div>`,{presence:true});
+}
+
+function viewContent(){
+  const sel = DB.pages.find(p=>p.id===UI.selectedPage) || DB.pages[1];
+  const tree = DB.pages.map(p=>`
+    <div class="tree-node ${p.depth?'tree-child':''}" ${p.kind==='page'?`draggable="true" data-action="select-page" data-page="${p.id}"`:''}
+      ${UI.selectedPage===p.id?'aria-current="page"':''}>
+      ${p.kind==='folder'?I.chevronDown:''}
+      <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${p.title}</span>
+      ${p.kind==='page'&&p.state!=='PUBLISHED'?`<span class="dot ${p.state==='FAILED'?'dot-critical':p.state==='SCHEDULED'?'dot-pub':'dot-low'}"></span>`:''}
+    </div>`).join('');
+  const allFlags=['Em revisão','Obsoleta','Nova','Somente interno'];
+  return shell('Conteúdo e flags',`
+    <div class="page-head"><div class="grow">
+      <h1 class="display">Conteúdo</h1>
+      <p class="page-sub">Árvore de conhecimento, estado de publicação e flags operacionais. Arraste para reordenar.</p></div>
+      <button class="btn btn-primary" data-action="new-page">${I.plus} Nova página</button></div>
+    <div class="split">
+      <div class="card card-tight" style="padding:var(--s2)">${tree}</div>
+      <div>
+        ${sel.kind==='page'?`
+        <div class="card">
+          <div class="row" style="margin-bottom:var(--s4);flex-wrap:wrap">
+            ${badgePub(sel.state)}
+            <span class="caption">Atualizada ${sel.updated} por ${sel.author}</span>
+            <span class="spacer"></span>
+            <button class="btn btn-secondary btn-sm" data-go="#/admin/conteudo/editar">${I.edit} Editar conteúdo</button>
+            <button class="btn btn-ghost btn-sm" data-action="history">${I.history} Histórico</button>
+            <button class="btn btn-ghost btn-sm" data-go="#/p/interfaces">${I.eye} Ver publicada</button>
+          </div>
+          <h2 class="h2" style="margin-bottom:var(--s2)">${sel.title}</h2>
+          <p class="muted" style="margin:0 0 var(--s5)">/p/${sel.id} · nó da árvore <span class="mono">pg_${sel.id}</span></p>
+
+          ${sel.state==='FAILED'?`<div class="notice notice-danger"><div>
+            <span class="body-strong">A última publicação falhou.</span>
+            <span class="muted">Bloco HTML sem fechamento na seção 3. Corrija e reagende.</span></div></div>`:''}
+
+          <div class="eyebrow" style="margin-bottom:var(--s2)">Flags operacionais</div>
+          <div class="chips" style="margin-bottom:var(--s5)">
+            ${allFlags.map(f=>`<button class="chip chip-flag" data-action="toggle-flag" data-flag="${f}"
+              aria-pressed="${sel.flags.includes(f)}">${f}</button>`).join('')}
+          </div>
+          <div class="eyebrow" style="margin-bottom:var(--s2)">Publicação</div>
+          <div class="kv"><span class="muted">Estado</span><b>${PUB_LABEL[sel.state][0]}</b></div>
+          <div class="kv"><span class="muted">Agendada para</span><b>${sel.state==='SCHEDULED'?'10/08/2026 às 07:30':'—'}</b></div>
+          <div class="kv"><span class="muted">Visível para</span><b>Equipe interna, Clientes</b></div>
+          <div class="row" style="margin-top:var(--s5);flex-wrap:wrap">
+            <button class="btn btn-primary" data-action="publish">Publicar página</button>
+            <button class="btn btn-secondary" data-go="#/admin/agendamentos">${I.calendar} Agendar publicação</button>
+            <button class="btn btn-ghost" data-action="delete-page">${I.trash} Excluir</button>
+          </div>
+        </div>`:`<div class="empty">${mark('md')}<h3 class="h2">${sel.title}</h3>
+          <p>Selecione uma página na árvore para ver estado de publicação, flags e ações.</p></div>`}
+      </div>
+    </div>`);
+}
+
+function viewEditor(){
+  return shell('Editar conteúdo',`
+    ${crumb(['Conteúdo','#/admin/conteudo'],'Interfaces')}
+    <div class="page-head" style="align-items:center">
+      <button class="btn btn-icon btn-ghost" data-go="#/admin/conteudo" aria-label="Voltar">${I.back}</button>
+      <div class="grow"><h1 class="h2">Interfaces</h1>
+        <p class="page-sub caption">TypeScript › Interfaces · rascunho</p></div>
+      <span class="autosave">${I.check} Salvo às 14:32</span>
+      <button class="btn btn-secondary" data-action="history">${I.history} Histórico</button>
+      <button class="btn btn-primary" data-action="publish">Publicar página</button>
+    </div>
+    <div class="editor-grid">
+      <div>
+        <div class="editor-toolbar">
+          ${['H1','H2','H3'].map(h=>`<button class="btn btn-ghost btn-sm" data-action="noop">${h}</button>`).join('')}
+          <button class="btn btn-ghost btn-sm" data-action="noop"><b>B</b></button>
+          <button class="btn btn-ghost btn-sm" data-action="noop"><i>I</i></button>
+          <button class="btn btn-ghost btn-sm" data-action="noop">Lista</button>
+          <button class="btn btn-ghost btn-sm" data-action="noop">Link</button>
+          <button class="btn btn-ghost btn-sm" data-action="noop">Código</button>
+          <span class="spacer"></span>
+          <span class="caption" style="align-self:center">HTML</span>
+        </div>
+        <div class="editor-area" contenteditable="true" spellcheck="false">&lt;h1&gt;Interfaces&lt;/h1&gt;
+&lt;p&gt;Uma &lt;code&gt;interface&lt;/code&gt; descreve o formato esperado de um objeto
+sem produzir código em tempo de execução.&lt;/p&gt;
+
+&lt;h2&gt;Quando usar interface&lt;/h2&gt;
+&lt;p&gt;Prefira interface quando o contrato for público — algo que outros
+módulos vão implementar ou estender.&lt;/p&gt;
+&lt;ul&gt;
+  &lt;li&gt;Contratos de provider no NestJS&lt;/li&gt;
+  &lt;li&gt;Formatos de resposta compartilhados&lt;/li&gt;
+&lt;/ul&gt;
+
+&lt;h2&gt;Interface versus type&lt;/h2&gt;
+&lt;p&gt;Use type para uniões e tipos utilitários.&lt;/p&gt;</div>
+      </div>
+      <div>
+        <div class="row" style="margin-bottom:var(--s2)"><span class="eyebrow">Pré-visualização</span></div>
+        <div class="preview prose">
+          <h1 style="font-size:26px;line-height:32px">Interfaces</h1>
+          <p>Uma <code>interface</code> descreve o formato esperado de um objeto sem produzir código em tempo de execução.</p>
+          <h2 style="font-size:18px">Quando usar interface</h2>
+          <p>Prefira interface quando o contrato for público — algo que outros módulos vão implementar ou estender.</p>
+          <ul><li>Contratos de provider no NestJS</li><li>Formatos de resposta compartilhados</li></ul>
+          <h2 style="font-size:18px">Interface versus type</h2>
+          <p>Use type para uniões e tipos utilitários.</p>
+        </div>
+      </div>
+    </div>`);
+}
+
+function viewSchedule(){
+  const first = new Date(2026,7,1).getDay();  // 6 = sábado
+  const days = 31, today = 7;
+  const byDay = {};
+  DB.schedule.forEach(s=>{ (byDay[s.day] ||= []).push(s); });
+  let cells='';
+  for(let i=0;i<first;i++) cells+=`<div class="cal-cell" data-empty="true"></div>`;
+  for(let d=1;d<=days;d++){
+    const evs=(byDay[d]||[]).map(s=>`<div class="cal-event" data-action="open-event" data-day="${s.day}"
+      data-title="${s.title}" data-failed="${s.state==='failed'}">
+      <span class="dot ${s.kind==='pub'?'dot-pub':'dot-launch'}"></span><span>${s.title}</span></div>`).join('');
+    cells+=`<div class="cal-cell" data-today="${d===today}"><span class="cal-day">${d}</span>${evs}</div>`;
+  }
+  const rows = DB.schedule.slice().sort((a,b)=>a.day-b.day).map(s=>`
+    <tr data-action="open-event" data-day="${s.day}" data-title="${s.title}">
+      <td><span class="dot ${s.kind==='pub'?'dot-pub':'dot-launch'}"></span></td>
+      <td><div class="body-strong">${s.title}</div><div class="caption">${s.kind==='pub'?'Publicação':'Lançamento'}</div></td>
+      <td class="caption">${String(s.day).padStart(2,'0')}/08/2026 · ${s.time}</td>
+      <td class="caption">${s.owner}</td>
+      <td>${s.state==='failed'?'<span class="badge badge-danger">Falhou</span>'
+        :s.state==='done'?'<span class="badge badge-success"><span class="dot"></span>Concluído</span>'
+        :'<span class="badge badge-blue"><span class="dot"></span>Pendente</span>'}</td>
+    </tr>`).join('');
+  return shell('Agendamentos',`
+    <div class="page-head"><div class="grow">
+      <h1 class="display">Agendamentos</h1>
+      <p class="page-sub">Publicações de página e lançamentos de funcionalidade em um só calendário.</p></div>
+      <button class="btn btn-primary" data-action="new-schedule">${I.plus} Novo agendamento</button></div>
+    <div class="toolbar">
+      <button class="chip" aria-pressed="true">Todos</button>
+      <button class="chip" aria-pressed="false">Publicação</button>
+      <button class="chip" aria-pressed="false">Lançamento</button>
+      <span class="spacer"></span>
+      <span class="caption hide-mobile"><span class="dot dot-pub"></span> publicação &nbsp;<span class="dot dot-launch"></span> lançamento</span>
+      <button class="btn btn-icon btn-sm ${UI.calView==='cal'?'btn-secondary':'btn-ghost'}" data-action="cal-view" data-view="cal" aria-label="Calendário">${I.calendar}</button>
+      <button class="btn btn-icon btn-sm ${UI.calView==='list'?'btn-secondary':'btn-ghost'}" data-action="cal-view" data-view="list" aria-label="Lista">${I.list}</button>
+    </div>
+    ${UI.calView==='cal'?`
+      <div class="row" style="margin-bottom:var(--s3)"><span class="h3">Agosto de 2026</span></div>
+      <div class="cal">
+        <div class="cal-head">${['dom','seg','ter','qua','qui','sex','sáb'].map(d=>`<span>${d}</span>`).join('')}</div>
+        <div class="cal-grid">${cells}</div>
+      </div>`
+    :`<div class="table-wrap"><table class="table"><thead><tr><th style="width:32px"></th><th>Item</th><th>Quando</th><th>Responsável</th><th>Estado</th></tr></thead><tbody>${rows}</tbody></table></div>`}`);
+}
+
+function viewUsers(){
+  const rows = DB.users.map(u=>`
+    <tr data-go="#/admin/usuarios/${u.id}">
+      <td><div class="row">
+        <span class="avatar avatar-sm" ${u.presence?`data-presence="${u.presence}"`:''}>${u.initials}</span>
+        <div><div class="body-strong">${u.name}</div><div class="caption">${u.email}</div></div></div></td>
+      <td><span class="badge ${u.role==='Administrador'?'badge-blue':'badge-outline'}">${u.role}</span></td>
+      <td class="caption">${u.groups.join(', ')||'—'}</td>
+      <td>${u.state==='Ativo'?'<span class="badge badge-success"><span class="dot"></span>Ativo</span>':'<span class="badge badge-danger">Bloqueado</span>'}</td>
+      <td><div class="row-actions">
+        <button class="btn btn-sm btn-ghost" data-action="lock-user" data-name="${u.name}">${I.lock}</button></div></td>
+    </tr>`).join('');
+  return shell('Usuários',`
+    <div class="page-head"><div class="grow">
+      <h1 class="display">Usuários</h1>
+      <p class="page-sub">6 contas · 2 online agora</p></div>
+      <button class="btn btn-primary" data-action="new-user">${I.plus} Novo usuário</button></div>
+    <div class="toolbar">
+      <div class="hero-search" style="max-width:280px">${I.search}
+        <input class="input" placeholder="Buscar por nome ou e-mail" style="height:36px;font-size:14px;padding-left:34px"></div>
+      <button class="chip" aria-pressed="true">Todos os papéis</button>
+      <button class="chip" aria-pressed="false">Somente ativos</button>
+    </div>
+    <div class="table-wrap"><table class="table"><thead><tr><th>Usuário</th><th>Papel</th><th>Grupos</th><th>Estado</th><th></th></tr></thead>
+    <tbody>${rows}</tbody></table></div>`,{presence:true});
+}
+
+function viewUser(id){
+  const u = DB.users.find(x=>x.id===Number(id)) || DB.users[0];
+  const tabs = [['perfil','Perfil'],['papeis','Papéis e grupos'],['acl','Permissões (ACL)'],['chamados','Chamados']];
+  const aclTree = [
+    {t:'TypeScript',d:0,on:true,inh:false},
+    {t:'Interfaces',d:1,on:true,inh:true},
+    {t:'Generics',d:1,on:true,inh:true},
+    {t:'Utility types',d:1,on:false,inh:false},
+    {t:'Backend · NestJS',d:0,on:true,inh:false},
+    {t:'Introdução ao NestJS',d:1,on:true,inh:true},
+    {t:'Filas com BullMQ',d:1,on:true,inh:true},
+    {t:'Permissões e ACL',d:0,on:false,inh:false},
+    {t:'Guia de ACL',d:1,on:false,inh:true},
+  ].map(n=>`<div class="acl-node ${n.d?'acl-child':''}" data-inherited="${n.inh}">
+      <span class="acl-check" data-on="${n.on}" data-inherited="${n.inh&&n.on}" data-action="toggle-acl">${n.on?I.check:''}</span>
+      <span style="flex:1">${n.t}</span>
+      ${n.inh?'<span class="caption">herdado</span>':'<span class="badge badge-outline">explícito</span>'}
+    </div>`).join('');
+  const userTickets = DB.tickets.filter(t=>t.user===u.name);
+  const panes = {
+    perfil:`<div class="grid grid-2" style="max-width:720px">
+        <div class="field"><label class="label">Nome</label><input class="input" value="${u.name}"></div>
+        <div class="field"><label class="label">E-mail</label><input class="input" value="${u.email}"></div>
+        <div class="field"><label class="label">Papel principal</label>
+          <select class="select">${['Administrador','Atendente','Editor','Leitor'].map(r=>`<option ${r===u.role?'selected':''}>${r}</option>`).join('')}</select></div>
+        <div class="field"><label class="label">Estado da conta</label>
+          <div class="row" style="height:38px">${u.state==='Ativo'?'<span class="badge badge-success"><span class="dot"></span>Ativo</span>':'<span class="badge badge-danger">Bloqueado</span>'}
+          <button class="btn btn-ghost btn-sm" data-action="lock-user" data-name="${u.name}">${u.state==='Ativo'?'Bloquear conta':'Desbloquear'}</button></div></div>
+      </div>
+      <div class="row" style="margin-top:var(--s5)"><button class="btn btn-primary" data-action="save-user">Salvar alterações</button></div>`,
+    papeis:`<div class="eyebrow" style="margin-bottom:var(--s2)">Papéis atribuídos</div>
+      <div class="chips" style="margin-bottom:var(--s5)">
+        <span class="badge badge-blue"><span class="dot"></span>${u.role} <button class="btn btn-icon btn-sm btn-ghost" data-action="noop" style="width:16px;height:16px">${I.close}</button></span>
+        <button class="chip" data-action="noop">${I.plus} Adicionar papel</button></div>
+      <div class="eyebrow" style="margin-bottom:var(--s2)">Grupos</div>
+      <div class="chips">
+        ${u.groups.map(g=>`<span class="badge badge-outline">${g}</span>`).join('') || '<span class="muted">Nenhum grupo</span>'}
+        <button class="chip" data-action="noop">${I.plus} Adicionar grupo</button></div>
+      <div class="notice" style="margin-top:var(--s5)"><div>
+        <span class="body-strong">Papel define o que a pessoa pode fazer; grupo define o que ela pode ver.</span>
+        <span class="muted">As permissões de conteúdo são resolvidas na aba Permissões (ACL).</span></div></div>`,
+    acl:`<p class="muted" style="margin:0 0 var(--s4);max-width:620px">Marque o acesso por nó da árvore. Nós em cinza herdam a regra do nó pai — desmarcar um nó herdado cria uma regra explícita naquele ponto.</p>
+      <div class="card card-tight" style="max-width:620px">${aclTree}</div>
+      <div class="row" style="margin-top:var(--s5)"><button class="btn btn-primary" data-action="save-acl">Salvar permissões</button></div>`,
+    chamados: userTickets.length
+      ? `<div class="table-wrap"><table class="table"><thead><tr><th>Assunto</th><th>Estado</th><th>Aberto em</th></tr></thead><tbody>
+          ${userTickets.map(t=>`<tr data-go="#/chamados/${t.id}"><td><div class="body-strong">${t.subject}</div>
+          <div class="caption">#${t.id}</div></td><td>${badgeState(t.state)}</td><td class="caption">${t.created}</td></tr>`).join('')}
+        </tbody></table></div>`
+      : `<div class="empty">${mark('md')}<h3 class="h2">Nenhum chamado</h3>
+          <p>Esta pessoa ainda não abriu chamados. O histórico aparece aqui quando abrir.</p></div>`,
+  };
+  return shell(u.name,`
+    ${crumb(['Usuários','#/admin/usuarios'],u.name)}
+    <div class="page-head" style="align-items:center">
+      <button class="btn btn-icon btn-ghost" data-go="#/admin/usuarios" aria-label="Voltar">${I.back}</button>
+      <span class="avatar avatar-lg" ${u.presence?`data-presence="${u.presence}"`:''}>${u.initials}</span>
+      <div class="grow"><h1 class="h2">${u.name}</h1>
+        <p class="page-sub caption">${u.email} · ${u.role}${u.presence==='online'?' · online agora':''}</p></div>
+      <button class="btn btn-secondary" data-action="lock-user" data-name="${u.name}">${I.lock} Bloquear conta</button>
+    </div>
+    <div class="tabs" role="tablist">
+      ${tabs.map(([k,l])=>`<button class="tab" role="tab" aria-selected="${UI.userTab===k}" data-action="user-tab" data-tab="${k}">${l}</button>`).join('')}
+    </div>
+    ${panes[UI.userTab]}`);
+}
+
+function viewProviders(){
+  const cards = DB.providers.map(p=>`
+    <div class="card provider-card">
+      <div class="row">
+        <span class="notif-ico" style="width:36px;height:36px">${I.plug}</span>
+        <div style="flex:1"><div class="h3">${p.name}</div>
+          <div class="caption">${p.active?'Em uso':'Inativo'}</div></div>
+        <button class="switch" role="switch" aria-checked="${p.active}" data-action="toggle-provider" data-id="${p.id}" aria-label="Ativar ${p.name}"></button>
+      </div>
+      <div>
+        <div class="kv"><span class="muted">Modelo padrão</span><b class="mono">${p.model}</b></div>
+        <div class="kv"><span class="muted">Chave de API</span><b class="mono">${p.key}</b></div>
+        <div class="kv"><span class="muted">Latência média</span><b>${p.latency}</b></div>
+        <div class="kv"><span class="muted">Usado em</span><b>${p.uses.join(', ')||'—'}</b></div>
+      </div>
+      <div class="row" style="flex-wrap:wrap">
+        <button class="btn btn-secondary btn-sm" data-action="test-provider" data-name="${p.name}">${I.refresh} Testar conexão</button>
+        <button class="btn btn-ghost btn-sm" data-action="edit-key" data-name="${p.name}">${I.edit} Substituir chave</button>
+        <span class="spacer"></span>
+        <button class="btn btn-ghost btn-sm" data-action="remove-provider" data-name="${p.name}">${I.trash}</button>
+      </div>
+    </div>`).join('');
+  return shell('Provedores de LLM',`
+    <div class="page-head"><div class="grow">
+      <h1 class="display">Provedores de LLM</h1>
+      <p class="page-sub">Credenciais e modelos usados pelo assistente e pela indexação semântica.</p></div>
+      <button class="btn btn-primary" data-action="new-provider">${I.plus} Novo provedor</button></div>
+    <div class="notice" style="max-width:820px"><span class="notif-ico">${I.lock}</span>
+      <div><span class="body-strong">Chaves não são reexibidas depois de salvas.</span>
+      <span class="muted">Para trocar, use "Substituir chave" — o valor anterior é sobrescrito e não aparece em logs.</span></div></div>
+    <div class="grid grid-2" style="margin-top:var(--s5)">${cards}</div>
+    <div class="card" style="margin-top:var(--s6);max-width:620px">
+      <div class="h3" style="margin-bottom:var(--s4)">Qual provedor atende cada função</div>
+      <div class="field" style="margin-bottom:var(--s3)"><label class="label">Assistente de IA</label>
+        <select class="select"><option>Anthropic · claude-sonnet-5</option><option>OpenAI · gpt-4.1</option></select></div>
+      <div class="field"><label class="label">Indexação semântica (embeddings)</label>
+        <select class="select"><option>Anthropic · claude-sonnet-5</option><option>OpenAI · text-embedding-3-large</option><option>Ollama · nomic-embed-text</option></select></div>
+      <button class="btn btn-primary" style="margin-top:var(--s4)" data-action="save-routing">Salvar atribuição</button>
+    </div>`);
+}
+
+function view404(){
+  return shell('Página não encontrada',`
+    <div class="empty">${mark('md')}
+      <h3 class="h2">Essa rota não existe</h3>
+      <p>Use a paleta de comandos (Ctrl K) para ir direto a qualquer tela do protótipo.</p>
+      <button class="btn btn-primary" data-action="cmdk">Abrir paleta de comandos</button></div>`);
+}
+
+/* ============================================================
+   Router
+   ============================================================ */
+const routes = [
+  [/^#\/entrar$/,               ()=>viewLogin()],
+  [/^#\/$|^$/,                  ()=>viewHome()],
+  [/^#\/p\/[\w-]+$/,            ()=>viewArticle()],
+  [/^#\/busca$/,                ()=>viewSearch()],
+  [/^#\/chamados$/,             ()=>viewTickets()],
+  [/^#\/chamados\/(\d+)$/,      m=>viewTicket(m[1])],
+  [/^#\/admin$/,                ()=>viewAdminHome()],
+  [/^#\/admin\/chamados$/,      ()=>viewAdminTickets()],
+  [/^#\/admin\/conteudo$/,      ()=>viewContent()],
+  [/^#\/admin\/conteudo\/editar$/,()=>viewEditor()],
+  [/^#\/admin\/agendamentos$/,  ()=>viewSchedule()],
+  [/^#\/admin\/usuarios$/,      ()=>viewUsers()],
+  [/^#\/admin\/usuarios\/(\d+)$/,m=>viewUser(m[1])],
+  [/^#\/admin\/ia\/provedores$/,()=>viewProviders()],
+  [/^#\/notificacoes$/,         ()=>viewNotifications()],
+  [/^#\/assistente$/,           ()=>viewAssistant()],
+];
+
+function render(){
+  const h = location.hash || '#/';
+  if(h.startsWith('#s')) return;            // âncoras internas do artigo
+  let html = view404();
+  for(const [re,fn] of routes){ const m=h.match(re); if(m){ html=fn(m); break; } }
+  document.getElementById('app').innerHTML = html;
+  renderOverlays();
+}
+
+/* ============================================================
+   Interações
+   ============================================================ */
+function runCommand(c){
+  UI.cmdk=false; UI.cmdkQuery=''; UI.cmdkIndex=0;
+  if(c.go){ go(c.go); return; }
+  if(c.act){ doAction(c.act, {}); }
+  renderOverlays();
+}
+
+function doAction(a, el){
+  const d = el?.dataset || {};
+  switch(a){
+    case 'theme': toggleTheme(); return true;
+    case 'collapse': UI.collapsed=!UI.collapsed; render(); return true;
+    case 'bell': UI.bell=!UI.bell; renderOverlays(); return true;
+    case 'toggle-sidebar': UI.sidebar=!UI.sidebar; render(); return true;
+    case 'toggle-help': UI.help=!UI.help; renderOverlays(); return true;
+    case 'close-help': UI.help=false; renderOverlays(); return true;
+    case 'help-tab': UI.helpTab=d.tab; renderOverlays(); return true;
+    case 'pick-type': UI.ticketType=d.type; renderOverlays(); return true;
+    case 'new-ticket': UI.help=true; UI.helpTab='novo'; renderOverlays(); return true;
+    case 'send-ticket': UI.help=false; renderOverlays(); toast('Chamado enviado — acompanhe em Meus chamados','success'); return true;
+    case 'send-msg': toast('Mensagem enviada'); return true;
+    case 'send-ai': toast('Pergunta enviada ao assistente'); return true;
+    case 'resolve': toast('Chamado marcado como resolvido','success'); return true;
+    case 'cancel-ticket':
+      UI.modal={title:'Cancelar chamado?',body:'O chamado sai da fila e não recebe mais respostas. Você pode abrir um novo depois.',confirm:'Cancelar chamado',danger:true,onOk:()=>toast('Chamado cancelado')};
+      renderOverlays(); return true;
+    case 'assign-me': toast('Chamado atribuído a você','success'); return true;
+    case 'read-all': DB.notifications.forEach(n=>n.unread=false); UI.bell=false; render(); toast('Todas marcadas como lidas'); return true;
+    case 'attach': toast('Selecione uma imagem PNG, JPEG ou WebP de até 2 MB'); return true;
+    case 'helpful': toast('Obrigado pelo retorno','success'); return true;
+    case 'not-helpful': UI.help=true; UI.helpTab='novo'; UI.ticketType='FEEDBACK'; renderOverlays();
+      toast('Abrimos um chamado de feedback com esta página preenchida'); return true;
+    case 'focus-search': go('#/busca'); return true;
+    case 'login': go('#/admin'); toast('Bem-vindo, Guilherme','success'); return true;
+    case 'cmdk': UI.cmdk=true; UI.cmdkQuery=''; UI.cmdkIndex=0; renderOverlays(); return true;
+    case 'close-cmdk': UI.cmdk=false; renderOverlays(); return true;
+    case 'close-drawer': UI.drawer=null; renderOverlays(); return true;
+    case 'close-modal': UI.modal=null; renderOverlays(); return true;
+    case 'confirm-modal': { const ok=UI.modal?.onOk; UI.modal=null; renderOverlays(); ok&&ok(); return true; }
+    case 'cal-view': UI.calView=d.view; render(); return true;
+    case 'open-event': {
+      const ev = DB.schedule.find(s=>s.day===Number(d.day)&&s.title===d.title);
+      if(ev){ UI.drawer=ev; renderOverlays(); } return true; }
+    case 'retry-job': UI.drawer=null; renderOverlays(); toast('Publicação reenviada para a fila','success'); return true;
+    case 'reschedule': toast('Arraste o item no calendário para reagendar'); return true;
+    case 'new-schedule': toast('Escolha a data no calendário para criar o agendamento'); return true;
+    case 'select-page': UI.selectedPage=d.page; render(); return true;
+    case 'toggle-flag': {
+      const p = DB.pages.find(x=>x.id===UI.selectedPage);
+      if(p){ const f=d.flag; p.flags = p.flags.includes(f) ? p.flags.filter(x=>x!==f) : [...p.flags,f];
+        render(); toast(p.flags.includes(f)?`Flag "${f}" aplicada`:`Flag "${f}" removida`); }
+      return true; }
+    case 'publish':
+      UI.modal={title:'Publicar página?',body:'A versão atual do rascunho substitui a página publicada e fica visível para os grupos com acesso.',confirm:'Publicar',onOk:()=>toast('Página publicada','success')};
+      renderOverlays(); return true;
+    case 'delete-page':
+      UI.modal={title:'Excluir página?',body:'A página sai da árvore e os links existentes deixam de funcionar. Esta ação não pode ser desfeita.',confirm:'Excluir',danger:true,onOk:()=>toast('Página excluída')};
+      renderOverlays(); return true;
+    case 'new-page': toast('Escolha o nó pai na árvore para criar a página'); return true;
+    case 'history': toast('Histórico de versões — 12 revisões'); return true;
+    case 'user-tab': UI.userTab=d.tab; render(); return true;
+    case 'toggle-acl': el.dataset.on = el.dataset.on==='true'?'false':'true';
+      el.innerHTML = el.dataset.on==='true'?I.check:''; el.dataset.inherited='false';
+      el.closest('.acl-node').dataset.inherited='false'; return true;
+    case 'save-acl': toast('Permissões salvas','success'); return true;
+    case 'save-user': toast('Alterações salvas','success'); return true;
+    case 'lock-user':
+      UI.modal={title:`Bloquear ${d.name||'conta'}?`,body:'A pessoa perde o acesso imediatamente e recebe uma notificação. O motivo fica registrado na auditoria.',field:'Motivo do bloqueio',placeholder:'Ex.: desligamento',confirm:'Bloquear conta',danger:true,onOk:()=>toast('Conta bloqueada')};
+      renderOverlays(); return true;
+    case 'new-user': toast('Convite por e-mail — a pessoa define a própria senha'); return true;
+    case 'toggle-provider': {
+      const p = DB.providers.find(x=>x.id===d.id);
+      if(p){ p.active=!p.active; p.uses = p.active?['Assistente de IA']:[]; render();
+        toast(p.active?`${p.name} ativado`:`${p.name} desativado`); }
+      return true; }
+    case 'test-provider': toast(`Conexão com ${d.name} respondeu em 618 ms`,'success'); return true;
+    case 'edit-key':
+      UI.modal={title:`Substituir chave de ${d.name}`,body:'A chave anterior é sobrescrita e não pode ser recuperada.',field:'Nova chave de API',placeholder:'sk-…',confirm:'Salvar chave',onOk:()=>toast('Chave atualizada','success')};
+      renderOverlays(); return true;
+    case 'remove-provider':
+      UI.modal={title:`Remover ${d.name}?`,body:'Este provedor está atribuído a uma função do sistema. Reatribua antes de remover.',confirm:'Remover',danger:true,onOk:()=>toast('Provedor removido')};
+      renderOverlays(); return true;
+    case 'new-provider': toast('Escolha o provedor e informe a chave'); return true;
+    case 'save-routing': toast('Atribuição salva','success'); return true;
+    case 'noop': return true;
+  }
+  return false;
+}
+
+document.addEventListener('click', e=>{
+  const cmdItem = e.target.closest('[data-cmd]');
+  if(cmdItem){ runCommand(cmdkFiltered()[Number(cmdItem.dataset.cmd)]); return; }
+
+  const actEl = e.target.closest('[data-action]');
+  const goEl  = e.target.closest('[data-go]');
+
+  // fecha o sino ao clicar fora
+  if(UI.bell && !e.target.closest('.popover') && !e.target.closest('[data-action="bell"]')){
+    UI.bell=false; renderOverlays();
+  }
+  // fecha o drawer/menu mobile ao clicar fora
+  if(UI.sidebar && !e.target.closest('.sidebar') && !e.target.closest('[data-action="toggle-sidebar"]')){
+    UI.sidebar=false; render();
+  }
+
+  if(actEl){ e.preventDefault(); if(doAction(actEl.dataset.action, actEl)) return; }
+  if(goEl){ e.preventDefault(); UI.sidebar=false; go(goEl.dataset.go); }
+});
+
+// links da sidebar fecham o drawer no mobile
+document.addEventListener('click', e=>{
+  const a = e.target.closest('.sidebar a[href^="#/"]');
+  if(a && window.innerWidth<=768){ UI.sidebar=false; setTimeout(render,0); }
+});
+
+document.addEventListener('input', e=>{
+  if(e.target.id==='cmdk-input'){ UI.cmdkQuery=e.target.value; UI.cmdkIndex=0; refreshCmdkList(); }
+});
+
+document.addEventListener('keydown', e=>{
+  const typing = ['INPUT','TEXTAREA'].includes(document.activeElement.tagName)
+    || document.activeElement.isContentEditable;
+
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='k'){
+    e.preventDefault(); UI.cmdk=!UI.cmdk; UI.cmdkQuery=''; UI.cmdkIndex=0; renderOverlays(); return;
+  }
+  if(UI.cmdk){
+    const list = cmdkFiltered();
+    if(e.key==='ArrowDown'){ e.preventDefault(); UI.cmdkIndex=(UI.cmdkIndex+1)%Math.max(list.length,1); refreshCmdkList(); }
+    if(e.key==='ArrowUp'){ e.preventDefault(); UI.cmdkIndex=(UI.cmdkIndex-1+list.length)%Math.max(list.length,1); refreshCmdkList(); }
+    if(e.key==='Enter'){ e.preventDefault(); list[UI.cmdkIndex] && runCommand(list[UI.cmdkIndex]); }
+    if(e.key==='Escape'){ UI.cmdk=false; renderOverlays(); }
+    return;
+  }
+  if(e.key==='/' && !typing){ e.preventDefault(); go('#/busca'); return; }
+  if(e.key==='Escape'){
+    if(UI.modal||UI.drawer||UI.help||UI.bell||UI.sidebar){
+      UI.modal=null; UI.drawer=null; UI.help=false; UI.bell=false; UI.sidebar=false;
+      render();
+    }
+  }
+});
+
+window.addEventListener('hashchange', ()=>{ window.scrollTo(0,0); render(); });
+render();
+</script>
+</body>
+</html>
