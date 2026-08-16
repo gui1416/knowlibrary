@@ -8,10 +8,42 @@ on:
 permissions:
   contents: read
 
+env:
+  DATABASE_URL: postgresql://knowlibrary:knowlibrary@localhost:5432/knowlibrary?schema=public
+  REDIS_URL: redis://localhost:6379
+  WEB_ORIGIN: http://localhost:4200
+  SEED_ADMIN_EMAIL: admin@knowlibrary.local
+  SEED_ADMIN_PASSWORD: SenhaDeIntegracao!2026
+
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_DB: knowlibrary
+          POSTGRES_USER: knowlibrary
+          POSTGRES_PASSWORD: knowlibrary
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U knowlibrary -d knowlibrary"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -22,8 +54,28 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+
+      - name: Habilitar extensões do PostgreSQL
+        run: |
+          PGPASSWORD=knowlibrary psql -h localhost -U knowlibrary -d knowlibrary \
+            -f docker/postgres/init.sql
+
       - run: pnpm --dir api prisma:validate
       - run: pnpm --dir api prisma:generate
+
+      - name: Verificar que o cliente gerado está em dia
+        run: git diff --exit-code -- api/src/generated/prisma
+
+      - run: pnpm format:check
+      - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+
+      # A migração precisa subir num banco vazio — foi assim que a migração
+      # inicial chegou corrompida à main sem ninguém perceber.
+      - name: Aplicar migrações num banco limpo
+        run: pnpm --dir api prisma:deploy
+      - name: Popular dados iniciais
+        run: pnpm --dir api prisma:seed
+      - run: pnpm test:e2e
