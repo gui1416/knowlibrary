@@ -9,11 +9,13 @@ import { PrismaService } from '../../database/prisma.service';
 import {
   EditorialState,
   KnowledgeNodeKind,
+  NodePermission,
   PageFlagType,
-  PageVisibility,
   ScheduleKind,
   ScheduleState,
 } from '../../generated/prisma/enums';
+import { AccessService } from '../access/access.service';
+import type { SessionUserContext } from '../auth/auth.types';
 import { AuditService } from '../audit/audit.service';
 import { PublishPageDto, SaveDraftDto, SchedulePageDto } from './dto/pages.dto';
 
@@ -32,8 +34,13 @@ const sanitizeOptions: sanitizeHtml.IOptions = {
     a: ['href', 'name', 'target', 'rel'],
     img: ['src', 'alt', 'title', 'width', 'height'],
   },
-  allowedSchemes: ['http', 'https', 'mailto', 'data'],
-  allowedSchemesByTag: { img: ['http', 'https', 'data'] },
+  allowedSchemes: ['http', 'https', 'mailto'],
+  // `data:` fica restrito a imagens. Em <a href> ele permite empacotar uma
+  // página inteira — inclusive script — dentro do próprio link.
+  allowedSchemesByTag: {
+    img: ['http', 'https', 'data'],
+    a: ['http', 'https', 'mailto'],
+  },
   disallowedTagsMode: 'discard',
 };
 
@@ -41,16 +48,28 @@ const sanitizeOptions: sanitizeHtml.IOptions = {
 export class PagesService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly access: AccessService,
     private readonly audit: AuditService,
   ) {}
 
-  async getDraft(nodeId: string) {
+  async getDraft(nodeId: string, auth: SessionUserContext) {
+    await this.access.assert(nodeId, NodePermission.UPDATE, auth);
+    return this.loadDraft(nodeId);
+  }
+
+  private async loadDraft(nodeId: string) {
     const draft = await this.prisma.pageDraft.findUnique({ where: { nodeId } });
     if (!draft) throw new NotFoundException('Rascunho não encontrado');
     return draft;
   }
 
-  async saveDraft(nodeId: string, input: SaveDraftDto, actorId: string) {
+  async saveDraft(
+    nodeId: string,
+    input: SaveDraftDto,
+    auth: SessionUserContext,
+  ) {
+    const actorId = auth.id;
+    await this.access.assert(nodeId, NodePermission.UPDATE, auth);
     const sanitizedHtml = sanitizeHtml(input.html, sanitizeOptions);
     const plainText = sanitizeHtml(sanitizedHtml, {
       allowedTags: [],
@@ -70,10 +89,16 @@ export class PagesService {
     });
     if (!result.count)
       throw new ConflictException('O rascunho foi alterado por outra pessoa');
-    return this.getDraft(nodeId);
+    return this.loadDraft(nodeId);
   }
 
-  async publish(nodeId: string, input: PublishPageDto, actorId: string) {
+  async publish(
+    nodeId: string,
+    input: PublishPageDto,
+    auth: SessionUserContext,
+  ) {
+    const actorId = auth.id;
+    await this.access.assert(nodeId, NodePermission.PUBLISH, auth);
     const node = await this.prisma.knowledgeNode.findUnique({
       where: { id: nodeId },
       include: { draft: true },
@@ -139,37 +164,8 @@ export class PagesService {
     return published;
   }
 
-  async publishedByPath(path: string) {
-    const normalized = '/' + path.replace(/^\/+/, '');
-    const redirect = await this.prisma.routeRedirect.findUnique({
-      where: { oldPath: normalized },
-    });
-    const node = redirect
-      ? await this.prisma.knowledgeNode.findUnique({
-          where: { id: redirect.nodeId },
-        })
-      : await this.prisma.knowledgeNode.findUnique({
-          where: { path: normalized },
-        });
-    const resolved =
-      node ??
-      (redirect
-        ? await this.prisma.knowledgeNode.findUnique({
-            where: { id: redirect.nodeId },
-          })
-        : null);
-    if (!resolved || resolved.visibility !== PageVisibility.PUBLIC)
-      throw new NotFoundException('Página não encontrada');
-    const publication = await this.prisma.publishedPage.findUnique({
-      where: { nodeId: resolved.id },
-      include: { version: true, node: { include: { flags: true } } },
-    });
-    if (!publication || publication.unpublishedAt)
-      throw new NotFoundException('Página não publicada');
-    return { ...publication, redirectTo: redirect ? resolved.path : undefined };
-  }
-
-  versions(nodeId: string) {
+  async versions(nodeId: string, auth: SessionUserContext) {
+    await this.access.assert(nodeId, NodePermission.READ, auth);
     return this.prisma.pageVersion.findMany({
       where: { nodeId },
       select: {
@@ -185,7 +181,13 @@ export class PagesService {
     });
   }
 
-  async setFlags(nodeId: string, flags: PageFlagType[], actorId: string) {
+  async setFlags(
+    nodeId: string,
+    flags: PageFlagType[],
+    auth: SessionUserContext,
+  ) {
+    const actorId = auth.id;
+    await this.access.assert(nodeId, NodePermission.UPDATE, auth);
     await this.prisma.$transaction([
       this.prisma.pageFlag.deleteMany({ where: { nodeId } }),
       ...flags.map((type, priority) =>
@@ -205,7 +207,13 @@ export class PagesService {
     });
   }
 
-  async schedule(nodeId: string, input: SchedulePageDto, actorId: string) {
+  async schedule(
+    nodeId: string,
+    input: SchedulePageDto,
+    auth: SessionUserContext,
+  ) {
+    const actorId = auth.id;
+    await this.access.assert(nodeId, NodePermission.SCHEDULE, auth);
     const schedule = await this.prisma.scheduledPublication.create({
       data: {
         nodeId,

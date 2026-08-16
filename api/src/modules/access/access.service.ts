@@ -23,6 +23,38 @@ export interface EffectiveAccess {
   effect?: AccessEffect;
 }
 
+/** Forma mínima de uma entrada de ACL usada na decisão. */
+interface AclEntryShape {
+  principalType: PrincipalType;
+  userId: string | null;
+  roleId: string | null;
+  groupId: string | null;
+  effect: AccessEffect;
+  permissions: NodePermission[];
+  breaksInheritance: boolean;
+}
+
+/** Nó da cadeia de herança, do mais profundo para o mais raso. */
+interface AclChainNode {
+  id: string;
+  path: string;
+  aclEntries: AclEntryShape[];
+}
+
+interface AclTarget {
+  id: string;
+  path: string;
+  visibility: PageVisibility;
+}
+
+/** Caminhos de todos os ancestrais de `path`, inclusive ele próprio. */
+function ancestorPaths(path: string): string[] {
+  const segments = path.split('/').filter(Boolean);
+  return segments.map(
+    (_segment, index) => '/' + segments.slice(0, index + 1).join('/'),
+  );
+}
+
 @Injectable()
 export class AccessService {
   constructor(
@@ -37,30 +69,62 @@ export class AccessService {
   ): Promise<EffectiveAccess> {
     const target = await this.prisma.knowledgeNode.findUnique({
       where: { id: nodeId },
+      select: { id: true, path: true, visibility: true },
     });
     if (!target) throw new NotFoundException('N? n?o encontrado');
 
-    if (auth?.permissions.includes('admin.access')) {
-      return {
-        allowed: true,
-        permission,
-        source: 'permiss?o global admin.access',
-        nodeId,
-        effect: AccessEffect.ALLOW,
-      };
-    }
+    if (this.isSuperUser(auth)) return this.superUserGrant(permission, nodeId);
 
-    const segments = target.path.split('/').filter(Boolean);
-    const paths = segments.map(
-      (_segment, index) => '/' + segments.slice(0, index + 1).join('/'),
-    );
-    const nodes = await this.prisma.knowledgeNode.findMany({
-      where: { path: { in: paths } },
-      include: { aclEntries: true },
+    const chain = await this.prisma.knowledgeNode.findMany({
+      where: { path: { in: ancestorPaths(target.path) } },
+      select: { id: true, path: true, aclEntries: true },
       orderBy: { depth: 'desc' },
     });
 
-    for (const node of nodes) {
+    return this.decide(chain, target, permission, auth);
+  }
+
+  /**
+   * Avalia muitos nós de uma vez. Carrega toda a cadeia de herança numa única
+   * consulta e decide em memória — chamar `evaluate` em laço custa duas
+   * consultas por nó e degrada exatamente quando o acervo cresce.
+   */
+  async filterByPermission<T extends AclTarget>(
+    nodes: T[],
+    permission: NodePermission,
+    auth?: SessionUserContext,
+  ): Promise<T[]> {
+    if (!nodes.length || this.isSuperUser(auth)) return nodes;
+
+    const paths = [
+      ...new Set(nodes.flatMap((node) => ancestorPaths(node.path))),
+    ];
+    const chainNodes = await this.prisma.knowledgeNode.findMany({
+      where: { path: { in: paths } },
+      select: { id: true, path: true, aclEntries: true },
+    });
+    const byPath = new Map(chainNodes.map((node) => [node.path, node]));
+
+    return nodes.filter((node) => {
+      const chain = ancestorPaths(node.path)
+        .reverse()
+        .flatMap((path) => byPath.get(path) ?? []);
+      return this.decide(chain, node, permission, auth).allowed;
+    });
+  }
+
+  /**
+   * Regra do KL-09: o nó mais profundo prevalece, `DENY` vence `ALLOW` no mesmo
+   * nível, `breaksInheritance` interrompe a subida e a ausência de concessão
+   * nega — exceto leitura de nó público.
+   */
+  private decide(
+    chain: AclChainNode[],
+    target: AclTarget,
+    permission: NodePermission,
+    auth?: SessionUserContext,
+  ): EffectiveAccess {
+    for (const node of chain) {
       const entries = node.aclEntries.filter((entry) => {
         if (!auth) return false;
         if (
@@ -79,7 +143,7 @@ export class AccessService {
           Boolean(entry.groupId && auth.groupIds.includes(entry.groupId))
         );
       });
-      const applies = (entry: (typeof entries)[number]) =>
+      const applies = (entry: AclEntryShape) =>
         entry.permissions.includes(permission) ||
         entry.permissions.includes(NodePermission.FULL_CONTROL);
       const denied = entries.find(
@@ -116,8 +180,25 @@ export class AccessService {
       allowed: publicRead,
       permission,
       source: publicRead ? 'visibilidade p?blica' : 'nega??o padr?o',
-      nodeId,
+      nodeId: target.id,
       effect: publicRead ? AccessEffect.ALLOW : AccessEffect.DENY,
+    };
+  }
+
+  private isSuperUser(auth?: SessionUserContext): boolean {
+    return Boolean(auth?.permissions.includes('admin.access'));
+  }
+
+  private superUserGrant(
+    permission: NodePermission,
+    nodeId: string,
+  ): EffectiveAccess {
+    return {
+      allowed: true,
+      permission,
+      source: 'permiss?o global admin.access',
+      nodeId,
+      effect: AccessEffect.ALLOW,
     };
   }
 

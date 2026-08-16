@@ -24,8 +24,8 @@ export class KnowledgeController {
 
   @Get()
   @RequirePermissions('knowledge.read')
-  list() {
-    return this.knowledge.listTree();
+  list(@CurrentAuth() auth: SessionUserContext) {
+    return this.knowledge.listTree(auth);
   }
 
   @Post()
@@ -34,7 +34,7 @@ export class KnowledgeController {
     @Body() input: CreateKnowledgeNodeDto,
     @CurrentAuth() auth: SessionUserContext,
   ) {
-    return this.knowledge.create(input, auth.id);
+    return this.knowledge.create(input, auth);
   }
 
   @Patch(':id/move')
@@ -44,12 +44,12 @@ export class KnowledgeController {
     @Body() input: MoveKnowledgeNodeDto,
     @CurrentAuth() auth: SessionUserContext,
   ) {
-    return this.knowledge.move(id, input, auth.id);
+    return this.knowledge.move(id, input, auth);
   }
 
   @Delete(':id')
   @RequirePermissions('knowledge.delete')
   archive(@Param('id') id: string, @CurrentAuth() auth: SessionUserContext) {
-    return this.knowledge.archive(id, auth.id);
+    return this.knowledge.archive(id, auth);
   }
 }

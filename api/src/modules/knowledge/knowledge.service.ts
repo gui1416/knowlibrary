@@ -8,8 +8,11 @@ import { randomBytes } from 'crypto';
 import { PrismaService } from '../../database/prisma.service';
 import {
   KnowledgeNodeKind,
+  NodePermission,
   PageVisibility,
 } from '../../generated/prisma/enums';
+import { AccessService } from '../access/access.service';
+import type { SessionUserContext } from '../auth/auth.types';
 import { AuditService } from '../audit/audit.service';
 import {
   CreateKnowledgeNodeDto,
@@ -20,10 +23,21 @@ import {
 export class KnowledgeService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly access: AccessService,
     private readonly audit: AuditService,
   ) {}
 
-  listTree() {
+  /**
+   * A permissão global `knowledge.read` só autoriza a chamada; cada nó ainda
+   * passa pela ACL, senão títulos e caminhos de conteúdo privado vazam para
+   * qualquer usuário autenticado.
+   */
+  async listTree(auth: SessionUserContext) {
+    const nodes = await this.loadTree();
+    return this.access.filterByPermission(nodes, NodePermission.READ, auth);
+  }
+
+  private loadTree() {
     return this.prisma.knowledgeNode.findMany({
       where: { archivedAt: null },
       select: {
@@ -46,7 +60,8 @@ export class KnowledgeService {
     });
   }
 
-  async create(input: CreateKnowledgeNodeDto, actorId: string) {
+  async create(input: CreateKnowledgeNodeDto, auth: SessionUserContext) {
+    const actorId = auth.id;
     const parent = input.parentId
       ? await this.prisma.knowledgeNode.findUnique({
           where: { id: input.parentId },
@@ -56,6 +71,9 @@ export class KnowledgeService {
       throw new NotFoundException('Pasta pai não encontrada');
     if (parent?.kind !== KnowledgeNodeKind.FOLDER && parent) {
       throw new BadRequestException('Somente pastas podem receber conteúdo');
+    }
+    if (parent) {
+      await this.access.assert(parent.id, NodePermission.CREATE_CHILD, auth);
     }
 
     const slug = this.slugify(input.slug || input.title);
@@ -113,9 +131,15 @@ export class KnowledgeService {
     }
   }
 
-  async move(id: string, input: MoveKnowledgeNodeDto, actorId: string) {
+  async move(
+    id: string,
+    input: MoveKnowledgeNodeDto,
+    auth: SessionUserContext,
+  ) {
+    const actorId = auth.id;
     const node = await this.prisma.knowledgeNode.findUnique({ where: { id } });
     if (!node) throw new NotFoundException('Item não encontrado');
+    await this.access.assert(id, NodePermission.MOVE, auth);
     const parent = input.parentId
       ? await this.prisma.knowledgeNode.findUnique({
           where: { id: input.parentId },
@@ -123,6 +147,11 @@ export class KnowledgeService {
       : null;
     if (input.parentId && !parent)
       throw new NotFoundException('Pasta pai não encontrada');
+    if (parent) {
+      // Mover é também criar sob o destino: sem esta checagem, MOVE num nó
+      // permitido serviria para enfiar conteúdo dentro de uma pasta negada.
+      await this.access.assert(parent.id, NodePermission.CREATE_CHILD, auth);
+    }
     if (
       parent &&
       (parent.id === node.id || parent.path.startsWith(node.path + '/'))
@@ -194,7 +223,9 @@ export class KnowledgeService {
     return moved;
   }
 
-  async archive(id: string, actorId: string) {
+  async archive(id: string, auth: SessionUserContext) {
+    const actorId = auth.id;
+    await this.access.assert(id, NodePermission.DELETE, auth);
     const node = await this.prisma.knowledgeNode.update({
       where: { id },
       data: { archivedAt: new Date(), revision: { increment: 1 } },
