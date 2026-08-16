@@ -1,12 +1,15 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomBytes } from 'node:crypto';
 import * as argon2 from 'argon2';
 import { PrismaService } from '../../database/prisma.service';
+import { isDevelopmentLike } from '../../config/environment';
 import { AccountStatus } from '../../generated/prisma/enums';
 import { AuditService } from '../audit/audit.service';
 import type { SessionUserContext } from './auth.types';
@@ -27,8 +30,10 @@ const authorizationInclude = {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   private readonly sessionSecret: string;
   private readonly csrfSecret: string;
+  private decoy?: Promise<string>;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -52,22 +57,10 @@ export class AuthService {
     });
 
     if (!user?.passwordHash) {
+      // Gasta o mesmo tempo de um Argon2 real: sem isto, a diferença de
+      // latência entre conta existente e inexistente enumera a base inteira.
+      await argon2.verify(await this.decoyHash(), password).catch(() => false);
       throw new UnauthorizedException('Credenciais inv?lidas');
-    }
-
-    if (
-      user.status === AccountStatus.DISABLED ||
-      user.status === AccountStatus.DELETED
-    ) {
-      throw new ForbiddenException('Conta indispon?vel');
-    }
-
-    if (
-      user.status === AccountStatus.LOCKED &&
-      user.lockedUntil &&
-      user.lockedUntil > new Date()
-    ) {
-      throw new ForbiddenException('Conta temporariamente bloqueada');
     }
 
     if (!(await argon2.verify(user.passwordHash, password))) {
@@ -91,6 +84,23 @@ export class AuthService {
         userAgent,
       });
       throw new UnauthorizedException('Credenciais inv?lidas');
+    }
+
+    // Estado da conta só é revelado depois que a senha confere. Antes disso,
+    // um 403 distinto diria ao atacante quais e-mails existem.
+    if (
+      user.status === AccountStatus.DISABLED ||
+      user.status === AccountStatus.DELETED
+    ) {
+      throw new ForbiddenException('Conta indispon?vel');
+    }
+
+    if (
+      user.status === AccountStatus.LOCKED &&
+      user.lockedUntil &&
+      user.lockedUntil > new Date()
+    ) {
+      throw new ForbiddenException('Conta temporariamente bloqueada');
     }
 
     const sessionToken = randomBytes(32).toString('base64url');
@@ -210,12 +220,14 @@ export class AuthService {
       resourceId: user.id,
     });
 
-    return {
-      accepted: true,
-      ...(this.config.get('NODE_ENV') === 'production'
-        ? {}
-        : { developmentToken: token }),
-    };
+    // O token nunca volta na resposta: o endpoint é público e devolvê-lo
+    // entrega a conta a quem apenas souber o e-mail. Enquanto não há entrega
+    // por e-mail, o ambiente de desenvolvimento o encontra no log do servidor.
+    if (isDevelopmentLike(this.config.get('NODE_ENV'))) {
+      this.logger.debug(`Token de recuperação para ${user.email}: ${token}`);
+    }
+
+    return { accepted: true };
   }
 
   async completePasswordReset(token: string, password: string): Promise<void> {
@@ -246,6 +258,74 @@ export class AuthService {
         data: { revokedAt: new Date() },
       }),
     ]);
+
+    // A conclusão é o evento que efetivamente troca o dono da conta; registrar
+    // apenas o pedido deixava a tomada de controle fora da trilha de auditoria.
+    await this.audit.record({
+      actorId: reset.userId,
+      action: 'auth.password_reset.completed',
+      resourceType: 'User',
+      resourceId: reset.userId,
+    });
+  }
+
+  /**
+   * Troca da própria senha. Encerra as demais sessões e limpa
+   * `mustChangePassword`, que é o único caminho para sair de uma senha
+   * temporária sem passar pelo fluxo de recuperação.
+   */
+  async changePassword(
+    userId: string,
+    sessionId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user?.passwordHash) {
+      throw new UnauthorizedException('Credenciais inv?lidas');
+    }
+    if (!(await argon2.verify(user.passwordHash, currentPassword))) {
+      await this.audit.record({
+        actorId: userId,
+        action: 'auth.password_change.failed',
+        resourceType: 'User',
+        resourceId: userId,
+        result: 'FAILURE',
+      });
+      throw new UnauthorizedException('Credenciais inv?lidas');
+    }
+    if (currentPassword === newPassword) {
+      throw new BadRequestException('A nova senha deve ser diferente da atual');
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: userId },
+        data: {
+          passwordHash: await argon2.hash(newPassword, {
+            type: argon2.argon2id,
+          }),
+          mustChangePassword: false,
+          status:
+            user.status === AccountStatus.PASSWORD_RESET_REQUIRED
+              ? AccountStatus.ACTIVE
+              : user.status,
+          failedLoginAttempts: 0,
+          lockedUntil: null,
+        },
+      }),
+      this.prisma.userSession.updateMany({
+        where: { userId, revokedAt: null, id: { not: sessionId } },
+        data: { revokedAt: new Date() },
+      }),
+    ]);
+
+    await this.audit.record({
+      actorId: userId,
+      action: 'auth.password_change',
+      resourceType: 'User',
+      resourceId: userId,
+    });
   }
 
   hashCsrf(value: string): string {
@@ -253,6 +333,14 @@ export class AuthService {
       .update(this.csrfSecret)
       .update(value)
       .digest('hex');
+  }
+
+  /** Hash descartável, calculado uma vez, para equalizar o tempo do login. */
+  private decoyHash(): Promise<string> {
+    this.decoy ??= argon2.hash(randomBytes(32).toString('base64url'), {
+      type: argon2.argon2id,
+    });
+    return this.decoy;
   }
 
   private hashSession(value: string): string {
@@ -267,6 +355,7 @@ export class AuthService {
     email: string;
     displayName: string;
     status: AccountStatus;
+    mustChangePassword: boolean;
     roles: Array<{
       roleId: string;
       role: {
@@ -283,6 +372,7 @@ export class AuthService {
       email: user.email,
       displayName: user.displayName,
       status: user.status,
+      mustChangePassword: user.mustChangePassword,
       roles: user.roles.map((entry) => entry.role.name),
       roleIds: user.roles.map((entry) => entry.roleId),
       groupIds: user.groups.map((entry) => entry.groupId),

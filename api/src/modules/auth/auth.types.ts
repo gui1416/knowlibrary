@@ -5,6 +5,7 @@ export interface SessionUserContext {
   email: string;
   displayName: string;
   status: string;
+  mustChangePassword: boolean;
   roles: string[];
   roleIds: string[];
   groupIds: string[];

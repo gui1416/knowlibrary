@@ -17,3 +17,14 @@ export class CompletePasswordResetDto {
   @MinLength(12)
   password!: string;
 }
+
+export class ChangePasswordDto {
+  @ApiProperty()
+  @IsString()
+  currentPassword!: string;
+
+  @ApiProperty({ minLength: 12 })
+  @IsString()
+  @MinLength(12)
+  newPassword!: string;
+}
